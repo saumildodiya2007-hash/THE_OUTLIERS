@@ -563,6 +563,57 @@ def format_allowed_reasons(shap_row: pd.Series, raw_row: pd.Series, max_items: i
     return ", ".join(reasons[:max_items]) if reasons else "low attendance"
 
 
+ALLOWED_PLAN_MAP = {
+    "Attendance counselling / mentor": "raise attendance",
+    "Study-skills coaching": "add study hours",
+    "Assign tutoring": "add tutoring",
+    "Counselling / peer mentoring": "motivation check-in",
+    "Library, device or data support": "improve access to resources",
+    "Parent-teacher meeting": "motivation check-in",
+    "Advisor check-in": "counsellor referral",
+}
+
+
+def format_allowed_plan(plan_actions: str, plan_outcome: str) -> str:
+    """Map simulated plan actions strictly to the 6 allowed plain-language plan phrases."""
+    items = []
+    for part in str(plan_actions).split("+"):
+        mapped = ALLOWED_PLAN_MAP.get(part.strip())
+        if mapped and mapped not in items:
+            items.append(mapped)
+    if plan_outcome == "Needs intensive support" and "counsellor referral" not in items:
+        items = (items[:1] + ["counsellor referral"]) if len(items) >= 2 else (items + ["counsellor referral"])
+    return ", ".join(items[:2]) if items else "counsellor referral"
+
+
+def _outcome_pill(outcome: str) -> str:
+    """Return a Stitch-styled Expected result badge pill (Likely to improve / Needs intensive support)."""
+    t = _theme_tokens()
+    if outcome == "Quick win":
+        bg, fg, dot, lbl = t["risk_low_bg"], t["risk_low_fg"], COLOR_LOW, "Likely to improve"
+    else:
+        bg, fg, dot, lbl = t["risk_high_bg"], t["risk_high_fg"], COLOR_HIGH, "Needs intensive support"
+    return (
+        f'<span class="badge" style="background:{bg}; color:{fg};">'
+        f'<span style="width:8px; height:8px; border-radius:9999px; background:{dot}; display:inline-block;"></span>'
+        f'{lbl}</span>'
+    )
+
+
+def _chance_progress_html(prob: float, band: str, pct_str: str) -> str:
+    """Render Stitch horizontal risk progress bar + percentage."""
+    fill = _band_color(band)
+    width = max(5, min(100, int(round(prob * 100))))
+    return (
+        f'<div style="display:flex; align-items:center; gap:0.5rem;">'
+        f'<div style="width:72px; height:6px; border-radius:9999px; background:var(--surface-highest); overflow:hidden; flex-shrink:0;">'
+        f'<div style="width:{width}%; height:100%; border-radius:9999px; background:{fill};"></div>'
+        f'</div>'
+        f'<span style="font-weight:600; font-size:0.88rem; font-variant-numeric:tabular-nums;">{pct_str}</span>'
+        f'</div>'
+    )
+
+
 def _band_pill(band: str, suffix: str = "") -> str:
     """Return a Stitch-styled coloured pill badge with status dot for a risk level."""
     t = _theme_tokens()
@@ -1072,103 +1123,209 @@ def page_overview() -> None:
 
 
 def page_students() -> None:
-    """Students page: search, filter, View button to Student Detail, and CSV export."""
-    _, merged_df, _, _ = load_dashboard_data()
+    """Students page matching Stitch students/light & dark using real High + Medium queue data."""
+    raw_df, merged_df, shap_df, _ = load_dashboard_data()
     queue_df = load_case_queue()
-    filtered = _render_sidebar_filters(merged_df)
+    _render_sidebar_filters(merged_df)
 
-    _page_header(
-        "Find the students who need support",
-        "Search, filter and open any student to see why they are flagged.",
+    st.markdown('<div class="ssr-page-title">Find the students who need support</div>', unsafe_allow_html=True)
+    st.markdown(
+        '<div class="ssr-page-sub">Search, filter and open any student to see why they are flagged.</div>',
+        unsafe_allow_html=True,
+    )
+    st.markdown(
+        '<div class="ssr-proxy-note">Risk is based on exam scores, an early warning sign of dropout.</div>',
+        unsafe_allow_html=True,
     )
 
-    # Merge queue plan preview for display
-    q_lookup = queue_df.set_index("student_id")[["plan_actions", "plan_outcome"]]
-    work = filtered.copy()
-    work["plan_actions"] = work["student_id"].map(q_lookup["plan_actions"]).fillna("Routine monitoring")
-    work["plan_outcome"] = work["student_id"].map(q_lookup["plan_outcome"]).fillna("Low")
+    # Persistent filter state across Student Detail navigation
+    if "st_search_val" not in st.session_state:
+        st.session_state["st_search_val"] = ""
+    if "st_risk_pill" not in st.session_state:
+        st.session_state["st_risk_pill"] = "All"
+    if "st_outcome_pill" not in st.session_state:
+        st.session_state["st_outcome_pill"] = None
+    if "st_sort_val" not in st.session_state:
+        st.session_state["st_sort_val"] = "Quick wins first"
+    if "st_page_num" not in st.session_state:
+        st.session_state["st_page_num"] = 1
 
-    ctrl1, ctrl2, ctrl3, ctrl4 = st.columns([1.8, 1, 1.1, 1.1])
-    with ctrl1:
-        search_id = st.text_input("Search by student number (e.g. 5515)", key="students_search")
-    with ctrl2:
-        band_pick = st.selectbox("Risk level", ["All", "High", "Medium", "Low"], key="students_band_pick")
-    with ctrl3:
-        outcome_pick = st.selectbox(
-            "Expected result",
-            ["All", "Likely to improve", "Needs intensive support"],
-            key="students_outcome_pick",
+    # Merge raw unrounded risk_score for accurate progress bars and CSV export
+    raw_score_map = merged_df.set_index("student_id")["risk_score"]
+    work = queue_df.copy()
+    work["raw_risk_score"] = work["student_id"].map(raw_score_map).astype(float)
+
+    # Row 1 Controls: Search box + Sort dropdown + Download CSV
+    c_search, c_sort, c_dl = st.columns([2.5, 1.3, 1.2], vertical_alignment="center")
+    with c_search:
+        search_val = st.text_input(
+            "Search by student number",
+            value=st.session_state["st_search_val"],
+            placeholder="Search by student number, for example 5515",
+            label_visibility="collapsed",
+            key="_w_students_search",
         )
-    with ctrl4:
-        sort_pick = st.selectbox("Sort", ["Highest risk", "Likely to improve first"], key="students_sort_pick")
+    with c_sort:
+        sort_val = st.selectbox(
+            "Sort students",
+            options=["Quick wins first", "Highest risk"],
+            index=["Quick wins first", "Highest risk"].index(st.session_state["st_sort_val"]),
+            label_visibility="collapsed",
+            key="_w_students_sort",
+        )
 
-    if search_id.strip():
-        work = work[work["student_id"].astype(str).str.contains(search_id.strip(), regex=False)]
-    if band_pick != "All":
-        work = work[work["risk_band"] == band_pick]
-    if outcome_pick == "Likely to improve":
+    if search_val != st.session_state["st_search_val"] or sort_val != st.session_state["st_sort_val"]:
+        st.session_state["st_page_num"] = 1
+    st.session_state["st_search_val"] = search_val
+    st.session_state["st_sort_val"] = sort_val
+
+    # Row 2 Controls: Pill filters (Risk level group + Expected result group)
+    p_cols = st.columns([0.65, 1.0, 1.15, 0.25, 1.35, 1.55], gap="small")
+    for col_obj, pill_lbl in [(p_cols[0], "All"), (p_cols[1], "High chance"), (p_cols[2], "Medium chance")]:
+        active = st.session_state["st_risk_pill"] == pill_lbl
+        if col_obj.button(
+            pill_lbl,
+            key=f"st_risk_btn_{pill_lbl}",
+            type="primary" if active else "secondary",
+            use_container_width=True,
+        ):
+            st.session_state["st_risk_pill"] = pill_lbl
+            st.session_state["st_page_num"] = 1
+            st.rerun()
+
+    for col_obj, out_lbl in [
+        (p_cols[4], "Likely to improve"),
+        (p_cols[5], "Needs intensive support"),
+    ]:
+        active = st.session_state["st_outcome_pill"] == out_lbl
+        if col_obj.button(
+            out_lbl,
+            key=f"st_out_btn_{out_lbl}",
+            type="primary" if active else "secondary",
+            use_container_width=True,
+        ):
+            st.session_state["st_outcome_pill"] = None if active else out_lbl
+            st.session_state["st_page_num"] = 1
+            st.rerun()
+
+    # Apply sort & filters (High and Medium queue only)
+    work = sort_case_queue(work, sort_val)
+    work["raw_risk_score"] = work["student_id"].map(raw_score_map).astype(float)
+
+    clean_q = search_val.strip().lstrip("#")
+    not_a_student_num = clean_q.isdigit() and int(clean_q) not in raw_df.index
+
+    if clean_q:
+        work = work[work["student_id"].astype(str).str.contains(clean_q, regex=False)]
+    if st.session_state["st_risk_pill"] == "High chance":
+        work = work[work["risk_band"] == "High"]
+    elif st.session_state["st_risk_pill"] == "Medium chance":
+        work = work[work["risk_band"] == "Medium"]
+    if st.session_state["st_outcome_pill"] == "Likely to improve":
         work = work[work["plan_outcome"] == "Quick win"]
-    elif outcome_pick == "Needs intensive support":
+    elif st.session_state["st_outcome_pill"] == "Needs intensive support":
         work = work[work["plan_outcome"] == "Needs intensive support"]
 
-    if sort_pick == "Likely to improve first":
-        work["_qw"] = work["plan_outcome"].map({"Quick win": 0, "Needs intensive support": 1, "Low": 2})
-        work = work.sort_values(["_qw", "risk_score"], ascending=[True, False]).drop(columns=["_qw"])
-    else:
-        work = work.sort_values("risk_score", ascending=False)
-
+    # CSV download preserves exact raw column names
     display_cols = ["student_id", "risk_score", "risk_band", "top_3_drivers", "recommended_actions"]
-    dl_col, count_col = st.columns([1.3, 3], vertical_alignment="center")
-    with dl_col:
+    csv_ids = work["student_id"].tolist()
+    csv_df = merged_df.set_index("student_id").loc[csv_ids].reset_index()[display_cols] if csv_ids else merged_df.iloc[0:0][display_cols]
+    with c_dl:
         st.download_button(
             label="Download list (CSV)",
-            data=work[display_cols].to_csv(index=False).encode("utf-8"),
+            data=csv_df.to_csv(index=False).encode("utf-8"),
             file_name="filtered_at_risk_students.csv",
             mime="text/csv",
             type="secondary",
+            use_container_width=True,
         )
-    with count_col:
-        st.caption(f"Showing matching students from {len(work):,} filtered records.")
 
-    # Paginated Students table with a real "View" button per row
-    page_size = 15
+    st.markdown('<div style="height: 0.4rem;"></div>', unsafe_allow_html=True)
+
+    # Empty / Not-found states
     total_rows = len(work)
     if total_rows == 0:
-        st.warning("No students match the current filters.")
+        if not_a_student_num:
+            st.warning(f"We could not find student {clean_q}. Check the number and try again.")
+        else:
+            st.markdown(
+                '<div class="ui-card" style="text-align:center; padding:2rem 1rem;">'
+                '<div style="font-size:1rem; color:var(--on-surface-variant);">No students match these filters.</div>'
+                '</div>',
+                unsafe_allow_html=True,
+            )
+        if st.button("Clear filters", key="students_clear_filters", type="primary"):
+            st.session_state["st_search_val"] = ""
+            st.session_state["st_risk_pill"] = "All"
+            st.session_state["st_outcome_pill"] = None
+            st.session_state["st_page_num"] = 1
+            st.rerun()
         return
 
+    # 8 rows per page pagination
+    page_size = 8
     max_page = max(1, (total_rows - 1) // page_size + 1)
-    cur_page = st.number_input("Page", min_value=1, max_value=max_page, value=1, step=1, key="students_page_num")
-    start = (int(cur_page) - 1) * page_size
+    cur_page = max(1, min(int(st.session_state["st_page_num"]), max_page))
+    st.session_state["st_page_num"] = cur_page
+    start = (cur_page - 1) * page_size
     page_df = work.iloc[start : start + page_size]
 
-    h_cols = st.columns([1.0, 1.1, 0.9, 2.2, 1.8, 1.2, 0.7])
-    for col_obj, label in zip(
-        h_cols,
-        [pretty("student_id"), pretty("risk_score"), pretty("risk_band"), pretty("top_3_drivers"), pretty("best_plan"), pretty("plan_outcome"), ""],
-    ):
-        col_obj.markdown(f"**{label}**")
+    # Table Header
+    col_widths = [1.05, 1.3, 1.05, 2.05, 1.75, 1.45, 0.7]
+    h_cols = st.columns(col_widths, vertical_alignment="center")
+    headers = [
+        "Student",
+        "Chance of falling behind",
+        "Risk level",
+        "Main reasons",
+        "Suggested plan",
+        "Expected result",
+        "",
+    ]
+    for col_obj, hdr in zip(h_cols, headers):
+        col_obj.markdown(
+            f'<span style="font-size:0.78rem; font-weight:600; color:var(--on-surface-variant);">{hdr}</span>',
+            unsafe_allow_html=True,
+        )
+    st.markdown('<div style="border-bottom:1px solid var(--outline-variant); margin:0.2rem 0 0.45rem 0;"></div>', unsafe_allow_html=True)
 
     for _, row in page_df.iterrows():
         sid = int(row["student_id"])
-        r_pct = format_risk_pct(float(row["risk_score"]))
+        raw_prob = float(row["raw_risk_score"])
+        pct_str = format_risk_pct(raw_prob)
         band = str(row["risk_band"])
-        drivers_plain = format_drivers_for_table(str(row["top_3_drivers"]))
-        plan_txt = str(row["plan_actions"])
+        reasons_txt = format_allowed_reasons(shap_df.iloc[sid], raw_df.iloc[sid], max_items=3)
+        plan_txt = format_allowed_plan(str(row["plan_actions"]), str(row["plan_outcome"]))
         out_raw = str(row["plan_outcome"])
-        out_lbl = OUTCOME_DISPLAY.get(out_raw, "Routine monitoring")
-        out_color = COLOR_LOW if out_raw == "Quick win" else (COLOR_HIGH if out_raw == "Needs intensive support" else COLOR_MUTED)
 
-        c1, c2, c3, c4, c5, c6, c7 = st.columns([1.0, 1.1, 0.9, 2.2, 1.8, 1.2, 0.7], vertical_alignment="center")
-        c1.markdown(f'<span class="ssr-mono">Student #{sid}</span>', unsafe_allow_html=True)
-        c2.progress(min(max(float(row["risk_score"]), 0.0), 1.0), text=r_pct)
-        c3.markdown(_band_pill(band), unsafe_allow_html=True)
-        c4.caption(drivers_plain)
-        c5.caption(plan_txt)
-        c6.markdown(f'<span style="color:{out_color}; font-size:0.82rem; font-weight:600;">{out_lbl}</span>', unsafe_allow_html=True)
+        c1, c2, c3, c4, c5, c6, c7 = st.columns(col_widths, vertical_alignment="center")
+        c1.markdown(f'<span class="ssr-mono" style="font-size:0.88rem; font-weight:500;">Student #{sid}</span>', unsafe_allow_html=True)
+        c2.markdown(_chance_progress_html(raw_prob, band, pct_str), unsafe_allow_html=True)
+        c3.markdown(_band_pill(band, suffix=" chance"), unsafe_allow_html=True)
+        c4.markdown(f'<span style="font-size:0.86rem;">{reasons_txt}</span>', unsafe_allow_html=True)
+        c5.markdown(f'<span style="font-size:0.86rem;">{plan_txt}</span>', unsafe_allow_html=True)
+        c6.markdown(_outcome_pill(out_raw), unsafe_allow_html=True)
         if c7.button("View", key=f"view_student_{sid}", use_container_width=True):
             st.session_state["selected_student_id"] = sid
             st.switch_page(PAGE_DETAIL)
+        st.markdown('<div style="border-bottom:1px solid var(--outline-variant); margin:0.35rem 0; opacity:0.5;"></div>', unsafe_allow_html=True)
+
+    # Pagination Footer: "Showing 8 of 2,040" + Previous / Next
+    f_left, f_prev, f_next = st.columns([4.5, 0.9, 0.9], vertical_alignment="center")
+    with f_left:
+        st.markdown(
+            f'<span style="font-size:0.84rem; color:var(--on-surface-variant); font-variant-numeric:tabular-nums;">'
+            f'Showing {len(page_df)} of {total_rows:,}</span>',
+            unsafe_allow_html=True,
+        )
+    with f_prev:
+        if st.button("Previous", disabled=(cur_page <= 1), key="students_prev_btn", use_container_width=True):
+            st.session_state["st_page_num"] = cur_page - 1
+            st.rerun()
+    with f_next:
+        if st.button("Next", disabled=(cur_page >= max_page), key="students_next_btn", use_container_width=True):
+            st.session_state["st_page_num"] = cur_page + 1
+            st.rerun()
 
 
 def page_student_detail() -> None:
