@@ -563,6 +563,63 @@ def inject_custom_css() -> None:
         @media (prefers-reduced-motion: reduce) {{
             .ask-dot {{ animation: none !important; }}
         }}
+        .tf-cards-anchor {{
+            display: none !important;
+        }}
+        [data-testid="stHorizontalBlock"]:has(.tf-cards-anchor):not(:has([data-testid="stHorizontalBlock"] .tf-cards-anchor)) {{
+            align-items: stretch !important;
+        }}
+        @media (max-width: 1080px) {{
+            [data-testid="stHorizontalBlock"]:has(.tf-cards-anchor):not(:has([data-testid="stHorizontalBlock"] .tf-cards-anchor)) {{
+                flex-direction: column !important;
+            }}
+            [data-testid="stHorizontalBlock"]:has(.tf-cards-anchor):not(:has([data-testid="stHorizontalBlock"] .tf-cards-anchor)) > [data-testid="stColumn"] {{
+                width: 100% !important;
+                min-width: 100% !important;
+                flex: 1 1 100% !important;
+            }}
+        }}
+        .tf-card {{
+            background-color: var(--card-bg);
+            border: 1px solid var(--outline-variant);
+            border-radius: var(--radius-lg);
+            padding: 1.35rem 1.4rem;
+            box-shadow: var(--card-shadow);
+            height: 100%;
+            min-height: 430px;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 1rem;
+        }}
+        .tf-icon-circle {{
+            width: 38px;
+            height: 38px;
+            border-radius: var(--radius-full);
+            background: var(--primary-container);
+            color: var(--on-primary-container);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }}
+        .tf-bar-solid {{
+            height: 100%;
+            border-radius: var(--radius-full);
+            background: var(--cyan-accent);
+        }}
+        .tf-bar-striped {{
+            height: 100%;
+            border-radius: var(--radius-full);
+            background: repeating-linear-gradient(
+                45deg,
+                var(--primary),
+                var(--primary) 5px,
+                var(--primary-container) 5px,
+                var(--primary-container) 9px
+            );
+        }}
         .driver-row {{
             padding: 0.4rem 0;
             border-bottom: 1px solid var(--outline-variant);
@@ -2717,58 +2774,217 @@ def page_ask_assistant() -> None:
         st.rerun()
 
 
+def _load_trust_artifacts():
+    """Safely load metrics.json and fairness_oof.csv for Trust & Fairness."""
+    metrics_path = MODELS_DIR / "metrics.json"
+    fairness_path = MODELS_DIR / "fairness_oof.csv"
+    if not metrics_path.exists() or not fairness_path.exists():
+        return None, None
+    try:
+        with open(metrics_path, encoding="utf-8") as f:
+            metrics = json.load(f)
+        fairness_df = pd.read_csv(fairness_path)
+    except Exception:
+        return None, None
+    return metrics, fairness_df
+
+
+def _fairness_bar_row(label: str, val: float, striped: bool = False) -> str:
+    """Render one labelled horizontal bar (pattern + colour + percentage, not colour alone)."""
+    pct = max(0.0, min(100.0, float(val) * 100.0))
+    fill_cls = "tf-bar-striped" if striped else "tf-bar-solid"
+    return (
+        '<div style="display:flex; align-items:center; gap:0.55rem;">'
+        f'<span style="width:58px; font-size:0.82rem; color:var(--on-surface-variant); flex-shrink:0;">{label}</span>'
+        '<div style="flex:1; height:10px; border-radius:9999px; background:var(--surface-highest); overflow:hidden;">'
+        f'<div class="{fill_cls}" style="width:{pct:.1f}%;"></div>'
+        '</div>'
+        f'<span style="width:46px; text-align:right; font-size:0.82rem; font-weight:600; color:var(--on-surface); font-variant-numeric:tabular-nums;">{pct:.1f}%</span>'
+        '</div>'
+    )
+
+
 def page_trust_fairness() -> None:
-    """Trust & Fairness page: model accuracy vs baseline, OOF fairness, and limits."""
-    _, metrics = load_model_and_metrics()
-    _, merged_df, _, fairness_df = load_dashboard_data()
-    _render_sidebar_filters(merged_df)
-
-    _page_header(
-        "Can you trust these results?",
-        "Here is how accurate the tool is, whether it treats students fairly, and what it cannot do.",
+    """Trust & Fairness page matching Stitch trust_fairness (light & dark) in plain English."""
+    st.markdown('<div class="ssr-page-title">Can you trust these results?</div>', unsafe_allow_html=True)
+    st.markdown(
+        '<div class="ssr-page-sub">Here is how accurate the tool is, whether it treats students fairly, and what it cannot do.</div>',
+        unsafe_allow_html=True,
+    )
+    st.markdown(
+        '<div class="ssr-proxy-note">Risk is based on exam scores, an early warning sign of dropout.</div>',
+        unsafe_allow_html=True,
     )
 
-    threshold = float(metrics["chosen_threshold"])
-    tm = metrics["test_metrics"]
-    bl = metrics["trivial_baseline_test"]
+    metrics, fairness_df = _load_trust_artifacts()
+    if metrics is None or fairness_df is None:
+        st.info("Results are not available yet. Run the training step first.")
+        return
 
-    m_left, m_right = st.columns(2)
-    with m_left:
-        st.markdown(f"**{metrics['best_model']}** (`{metrics['feature_set']}`, threshold `{threshold}`)")
-        c1, c2, c3, c4, c5 = st.columns(5)
-        c1.metric("Recall", f"{tm['recall']:.3f}")
-        c2.metric("Precision", f"{tm['precision']:.3f}")
-        c3.metric("F1", f"{tm['f1']:.3f}")
-        c4.metric("ROC-AUC", f"{tm['roc_auc']:.3f}")
-        c5.metric("PR-AUC", f"{tm['pr_auc']:.3f}")
-    with m_right:
-        st.markdown("**Trivial Baseline** (`Attendance < 75`)")
-        b1, b2, b3, b4, b5 = st.columns(5)
-        b1.metric("Recall", f"{bl['recall']:.3f}")
-        b2.metric("Precision", f"{bl['precision']:.3f}")
-        b3.metric("F1", f"{bl['f1']:.3f}")
-        b4.metric("ROC-AUC", "—")
-        b5.metric("PR-AUC", "—")
+    try:
+        tm = metrics["test_metrics"]
+        bl = metrics["trivial_baseline_test"]
+        x_catch = round(float(tm["recall"]) * 100)
+        y_right = round(float(tm["precision"]) * 100)
+        n_test = int(sum(sum(row) for row in tm["confusion_matrix"]))
+        b_catch = round(float(bl["recall"]) * 100)
+        b_right = round(float(bl["precision"]) * 100)
 
-    st.divider()
-    st.subheader("Out-of-Fold Subgroup Fairness (All 6,607 Students)")
-    fair_disp = fairness_df.copy()
-    fair_disp["attribute"] = fair_disp["attribute"].apply(pretty)
-    for col in ["recall", "precision", "flag_rate"]:
-        fair_disp[col] = fair_disp[col].round(4)
-    st.dataframe(
-        fair_disp,
-        use_container_width=True,
-        hide_index=True,
-        column_config={c: st.column_config.Column(pretty(c)) for c in fair_disp.columns},
+        def _rate(attr: str, sub: str) -> float:
+            sub_rows = fairness_df[(fairness_df["attribute"] == attr) & (fairness_df["subgroup"] == sub)]
+            if sub_rows.empty:
+                raise KeyError(f"Missing subgroup {attr}={sub}")
+            return float(sub_rows.iloc[0]["recall"])
+
+        f_rate = _rate("Gender", "Female")
+        m_rate = _rate("Gender", "Male")
+        priv_rate = _rate("School_Type", "Private")
+        pub_rate = _rate("School_Type", "Public")
+        ld_no_rate = _rate("Learning_Disabilities", "No")
+        ld_yes_rate = _rate("Learning_Disabilities", "Yes")
+    except Exception:
+        st.info("Results are not available yet. Run the training step first.")
+        return
+
+    f_whole = round(f_rate * 100)
+    m_whole = round(m_rate * 100)
+    if f_whole == m_whole:
+        gender_sentence = f"Boys and girls who are at risk are caught at almost the same rate ({m_whole}% each)."
+    else:
+        gender_sentence = f"Boys and girls who are at risk are caught at almost the same rate ({m_whole}% vs {f_whole}%)."
+
+    # Three Cards in a Row (stack on narrow screens)
+    c1, c2, c3 = st.columns(3, gap="large")
+
+    with c1:
+        st.markdown(
+            f"""
+            <div class="tf-card">
+                <span class="tf-cards-anchor"></span>
+                <div style="display:flex; flex-direction:column; gap:0.85rem;">
+                    <div style="display:flex; align-items:center; gap:0.65rem;">
+                        <div class="tf-icon-circle">
+                            <span class="material-symbols-outlined" style="font-size:20px;" aria-hidden="true">verified</span>
+                        </div>
+                        <div style="font-family:var(--font-display); font-size:1.25rem; font-weight:700; color:var(--on-surface);">How accurate is it?</div>
+                    </div>
+                    <div style="font-family:var(--font-display); font-size:1.12rem; font-weight:600; line-height:1.35; color:var(--on-surface);">
+                        It catches about {x_catch} of every 100 students who fall behind.
+                    </div>
+                    <div style="font-size:0.94rem; color:var(--on-surface-variant);">
+                        When it flags a student, it is right about {y_right} times out of 100.
+                    </div>
+                    <div style="font-size:0.86rem; color:var(--on-surface-variant);">
+                        Checked on {n_test:,} students the tool had never seen.
+                    </div>
+                </div>
+                <div style="background:var(--surface-low); border:1px solid var(--outline-variant); border-radius:var(--radius-md); padding:0.85rem 1rem;">
+                    <div style="font-size:0.85rem; line-height:1.45; color:var(--on-surface-variant);">
+                        A simple rule (attendance below 75%) catches {b_catch} of 100 but is right only {b_right} times out of 100.
+                    </div>
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+    with c2:
+        bars_html = (
+            '<div style="background:var(--surface-low); border:1px solid var(--outline-variant); border-radius:var(--radius-md); padding:0.85rem 1rem; display:flex; flex-direction:column; gap:0.75rem;">'
+            '<div style="display:flex; flex-direction:column; gap:0.25rem;">'
+            '<div style="font-size:0.78rem; font-weight:600; color:var(--on-surface);">Gender</div>'
+            + _fairness_bar_row("Female", f_rate, striped=False)
+            + _fairness_bar_row("Male", m_rate, striped=True)
+            + '</div>'
+            '<div style="display:flex; flex-direction:column; gap:0.25rem;">'
+            '<div style="font-size:0.78rem; font-weight:600; color:var(--on-surface);">School type</div>'
+            + _fairness_bar_row("Private", priv_rate, striped=False)
+            + _fairness_bar_row("Public", pub_rate, striped=True)
+            + '</div>'
+            '<div style="display:flex; flex-direction:column; gap:0.25rem;">'
+            '<div style="font-size:0.78rem; font-weight:600; color:var(--on-surface);">Learning disability</div>'
+            + _fairness_bar_row("No", ld_no_rate, striped=False)
+            + _fairness_bar_row("Yes", ld_yes_rate, striped=True)
+            + '</div>'
+            '</div>'
+        )
+        st.markdown(
+            f"""
+            <div class="tf-card">
+                <div style="display:flex; flex-direction:column; gap:0.75rem;">
+                    <div style="display:flex; align-items:center; gap:0.65rem;">
+                        <div class="tf-icon-circle">
+                            <span class="material-symbols-outlined" style="font-size:20px;" aria-hidden="true">balance</span>
+                        </div>
+                        <div style="font-family:var(--font-display); font-size:1.25rem; font-weight:700; color:var(--on-surface);">Is it fair?</div>
+                    </div>
+                    <div style="font-size:0.92rem; color:var(--on-surface);">{gender_sentence}</div>
+                    {bars_html}
+                </div>
+                <div style="font-size:0.83rem; line-height:1.45; color:var(--on-surface-variant);">
+                    Gender, family income, school type, distance from home and parental education never drive recommendations; learning disability only triggers special-education support.
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+    with c3:
+        st.markdown(
+            """
+            <div class="tf-card">
+                <div style="display:flex; flex-direction:column; gap:1rem;">
+                    <div style="display:flex; align-items:center; gap:0.65rem;">
+                        <div class="tf-icon-circle">
+                            <span class="material-symbols-outlined" style="font-size:20px;" aria-hidden="true">info</span>
+                        </div>
+                        <div style="font-family:var(--font-display); font-size:1.25rem; font-weight:700; color:var(--on-surface);">What it cannot do</div>
+                    </div>
+                    <div style="display:flex; align-items:flex-start; gap:0.6rem;">
+                        <span class="material-symbols-outlined" style="font-size:20px; color:var(--cyan-accent); margin-top:2px; flex-shrink:0;" aria-hidden="true">warning</span>
+                        <div style="font-size:0.94rem; line-height:1.45; color:var(--on-surface);">
+                            It does not know who will actually drop out. It uses exam scores as an early warning sign.
+                        </div>
+                    </div>
+                    <div style="display:flex; align-items:flex-start; gap:0.6rem;">
+                        <span class="material-symbols-outlined" style="font-size:20px; color:var(--cyan-accent); margin-top:2px; flex-shrink:0;" aria-hidden="true">science</span>
+                        <div style="font-size:0.94rem; line-height:1.45; color:var(--on-surface);">
+                            The data we tested on is cleaner than real schools, so results may be lower in practice.
+                        </div>
+                    </div>
+                    <div style="display:flex; align-items:flex-start; gap:0.6rem;">
+                        <span class="material-symbols-outlined" style="font-size:20px; color:var(--cyan-accent); margin-top:2px; flex-shrink:0;" aria-hidden="true">how_to_reg</span>
+                        <div style="font-size:0.94rem; line-height:1.45; color:var(--on-surface);">
+                            It suggests actions. A person approves every one.
+                        </div>
+                    </div>
+                </div>
+                <div></div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+    st.markdown('<div style="height: 1.5rem;"></div>', unsafe_allow_html=True)
+    st.markdown(
+        '<div style="font-family:var(--font-display); font-size:1.25rem; font-weight:700; color:var(--on-surface); margin-bottom:0.6rem;">Plain-English glossary</div>',
+        unsafe_allow_html=True,
     )
-    st.caption(
-        "Fairness guardrail: Gender, Family_Income, School_Type, Distance_from_Home, "
-        "and Parental_Education_Level never drive recommendations."
-    )
-
-    with st.expander("5-Fold Stratified CV Comparison (Training Split)", expanded=False):
-        st.dataframe(pd.DataFrame(metrics["cv_results"]), use_container_width=True, hide_index=True)
+    with st.expander("Chance of falling behind", expanded=True):
+        st.write(
+            "An estimate of how likely a student is to struggle on upcoming exams based on their "
+            "attendance, study habits, and support access."
+        )
+    with st.expander("Quick win", expanded=False):
+        st.write(
+            "A student whose risk is expected to drop sharply with a few practical changes, such as "
+            "raising attendance, adding study hours, or starting tutoring."
+        )
+    with st.expander("Needs intensive support", expanded=False):
+        st.write(
+            "A student who is unlikely to improve from small habit changes alone and should be paired "
+            "with one-to-one help or a counsellor referral."
+        )
 
 
 # Top-level navigation pages (Student Detail is hidden and opened via "View" in Students)
