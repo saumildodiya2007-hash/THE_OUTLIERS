@@ -121,6 +121,6 @@ streamlit run app/app.py
 
 ## Limitations
 1. **Proxy Target:** `at_risk = (Exam_Score < 65)` measures early academic risk, not confirmed school dropout, because no dropout label exists in the dataset.
-2. **Synthetic / Near-Linear Data:** `StudentPerformanceFactors.csv` exhibits near-linear relationships between predictors (`Attendance`, `Hours_Studied`, `Previous_Scores`) and `Exam_Score`, which explains why Logistic Regression achieves very high metrics (`ROC-AUC = 0.9983`); real-world student data will be noisier.
+2. **Near-Linear Relationships:** The dataset's relationships are close to linear, so scores are very high (`ROC-AUC = 0.9983`) and may not transfer to messier real-world data.
 3. **Risk Score Calibration:** Because the model uses `class_weight="balanced"`, the raw output score is a class-balanced risk score rather than a strictly calibrated real-world probability (addressed operationally via OOF threshold tuning at `0.71`).
 4. **Unvalidated Interventions:** The rule-based intervention mappings are grounded in educational best practices but have not been validated on longitudinal student outcomes.

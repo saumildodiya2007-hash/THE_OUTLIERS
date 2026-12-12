@@ -54,6 +54,6 @@
 - *Speaker Notes:* Transition to the 3-minute live demo (`docs/demo_script.md`).
 
 ### Slide 10: Limitations & Next Steps
-- **Limitations:** Proxy target (`Exam_Score < 65`), near-linear synthetic dataset, class-balanced risk score (not a calibrated real-world probability), unvalidated intervention rules.
+- **Limitations:** Proxy target (`Exam_Score < 65`), the dataset's relationships are close to linear, so scores are very high and may not transfer to messier real-world data, class-balanced risk score (not a calibrated real-world probability), unvalidated intervention rules.
 - **Next Steps:** Validate on real institutional longitudinal data, A/B test intervention efficacy, and integrate LMS attendance feeds.
 - *Speaker Notes:* End with humility and a clear roadmap for production deployment.
