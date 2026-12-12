@@ -178,8 +178,11 @@ def inject_custom_css() -> None:
             font-family: {SYSTEM_FONT};
         }}
         #MainMenu, footer {{ visibility: hidden; }}
-        .block-container {{
-            padding-top: 1.5rem;
+        header[data-testid="stHeader"] {{
+            background: transparent;
+        }}
+        .block-container, [data-testid="stMainBlockContainer"] {{
+            padding-top: 4rem !important;
             padding-bottom: 1.5rem;
             max-width: 1280px;
         }}
