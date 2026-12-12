@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>DR.DOOM: Student Support Assistant</title>
+<meta name="claude:search" content="Prototype of a floating AI chat assistant called DR.DOOM for a student support dashboard. A small robot sits on top of the chat panel and turns its head and eyes to follow the mouse cursor. Has suggested question chips, risk gauge result cards, an approve button and a light and dark theme toggle. Similar to a chatbot widget or mascot assistant.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800&display=swap">
+<style>
+:root{
+  --bg:#EAF3F8; --bg2:#D9E9F3; --panel:rgba(255,255,255,.86); --ink:#0F2233; --muted:#5B7083;
+  --line:rgba(15,34,51,.12); --bot:#F4F8FB; --botShade:#C9D8E4; --visor:#0F2233; --chip:#fff;
+  --bubbleA:#E4EDF4; --doom:#22E05A; --accent:#06B6D4; --accent2:#3B82F6; --high:#EF4444; --med:#F59E0B; --low:#22C55E;
+  --shadow:0 24px 60px rgba(15,34,51,.22);
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0B0F19; --bg2:#10192B; --panel:rgba(17,24,39,.82); --ink:#E6EEF7; --muted:#93A4B7;
+    --line:rgba(230,238,247,.14); --bot:#DCE7F1; --botShade:#8FA6BA; --visor:#070B14; --chip:#172033;
+    --bubbleA:#1C2740; --shadow:0 24px 70px rgba(6,182,212,.18); color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0B0F19; --bg2:#10192B; --panel:rgba(17,24,39,.82); --ink:#E6EEF7; --muted:#93A4B7;
+  --line:rgba(230,238,247,.14); --bot:#DCE7F1; --botShade:#8FA6BA; --visor:#070B14; --chip:#172033;
+  --bubbleA:#1C2740; --shadow:0 24px 70px rgba(6,182,212,.18); color-scheme:dark;
+}
+:root{--bg:#EAF5EE;--bg2:#D5EBDD;--bubbleA:#E2F0E7;--accent:#15803D;--accent2:#166534}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#08110C;--bg2:#0E1F15;--panel:rgba(12,24,17,.82);--chip:#13241A;--bubbleA:#1B3326;--accent:#16A34A;--accent2:#15803D;--shadow:0 24px 70px rgba(34,224,90,.18)}}
+:root[data-theme="dark"]{--bg:#08110C;--bg2:#0E1F15;--panel:rgba(12,24,17,.82);--chip:#13241A;--bubbleA:#1B3326;--accent:#16A34A;--accent2:#15803D;--shadow:0 24px 70px rgba(34,224,90,.18)}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;height:100%;font-family:"Nunito",system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);
+  background:radial-gradient(900px 500px at 15% 10%,var(--bg2),transparent 70%),var(--bg);overflow:hidden}
+.stage{padding:28px clamp(16px,4vw,48px);max-width:720px}
+.stage h1{font-size:clamp(24px,3.4vw,34px);margin:0 0 8px;font-weight:800}
+.stage p{margin:0;color:var(--muted);font-size:16px;line-height:1.5;max-width:46ch}
+.theme{position:fixed;top:calc(16px + env(safe-area-inset-top,0px));right:16px;border:1px solid var(--line);background:var(--chip);
+  color:var(--ink);border-radius:999px;padding:8px 14px;font:700 14px "Nunito",sans-serif;cursor:pointer}
+.theme:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+
+/* dock */
+.dock{position:fixed;right:20px;bottom:calc(20px + env(safe-area-inset-bottom,0px));width:min(400px,calc(100vw - 24px));z-index:5}
+.panel{position:relative;height:min(560px,calc(100dvh - 150px));min-height:380px;display:flex;flex-direction:column;
+  background:var(--panel);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid var(--line);
+  border-radius:28px;box-shadow:var(--shadow);transform-origin:bottom right;transition:transform .28s ease,opacity .2s ease}
+.dock.closed .panel{transform:scale(.6) translateY(30px);opacity:0;pointer-events:none}
+
+/* robot */
+.botwrap{position:absolute;left:50%;top:-74px;width:120px;margin-left:-60px;z-index:3;perspective:520px;pointer-events:none}
+.botwrap.nod{animation:nod .5s ease}
+@keyframes nod{40%{transform:translateY(7px)}}
+.head{position:relative;width:112px;height:88px;margin:0 auto;border-radius:34px 34px 28px 28px;
+  background:linear-gradient(160deg,var(--bot),var(--botShade));box-shadow:0 8px 18px rgba(0,0,0,.2),inset 0 -6px 0 rgba(0,0,0,.08);
+  transform-style:preserve-3d;transition:transform .14s ease-out}
+.ear{position:absolute;top:30px;width:12px;height:26px;border-radius:8px;background:#1F6B3A}
+.ear.l{left:-9px}.ear.r{right:-9px}
+.antenna{position:absolute;left:50%;top:-24px;width:4px;height:26px;margin-left:-2px;background:var(--botShade);border-radius:2px;
+  transform-origin:bottom center;transition:transform .5s ease-out}
+.antenna::after{content:"";position:absolute;left:50%;top:-9px;width:14px;height:14px;margin-left:-7px;border-radius:50%;
+  background:var(--doom);box-shadow:0 0 14px var(--doom);animation:glow 2.2s ease-in-out infinite}
+@keyframes glow{50%{box-shadow:0 0 4px var(--doom);opacity:.7}}
+.visor{position:absolute;left:12px;right:12px;top:18px;height:50px;border-radius:22px;background:var(--visor);
+  transition:transform .12s ease-out;overflow:hidden}
+.eyes{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:20px;transition:transform .08s ease-out}
+.eye{width:18px;height:22px;border-radius:50%;background:var(--doom);box-shadow:0 0 14px var(--doom);transition:transform .12s}
+.blink .eye{transform:scaleY(.08)}
+.happy .eye{height:12px;border-radius:12px 12px 2px 2px;transform:translateY(-3px)}
+.shoulders{width:84px;height:16px;margin:-4px auto 0;border-radius:0 0 18px 18px;background:var(--botShade);position:relative;z-index:-1}
+
+/* header */
+.head-bar{padding:52px 18px 12px;text-align:center;border-bottom:1px solid var(--line);position:relative}
+.head-bar b{font-size:22px;font-weight:800;letter-spacing:.04em}
+.live{display:inline-flex;align-items:center;gap:6px;margin-left:8px;font-size:12px;font-weight:700;color:var(--low);
+  background:color-mix(in srgb,var(--low) 14%,transparent);padding:2px 9px;border-radius:999px;vertical-align:2px}
+.live i{width:7px;height:7px;border-radius:50%;background:var(--low)}
+.head-bar small{display:block;color:var(--muted);font-size:13px;margin-top:2px}
+.x{position:absolute;top:12px;right:12px;width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:var(--chip);
+  color:var(--ink);cursor:pointer;font-size:16px;line-height:1;pointer-events:auto}
+
+/* messages */
+.msgs{flex:1;overflow-y:auto;padding:16px 16px 8px;display:flex;flex-direction:column;gap:12px}
+.hello{font-size:22px;line-height:1.25;font-weight:800}
+.hello em{font-style:normal;color:var(--accent)}
+.sub{color:var(--muted);font-size:14px;margin-top:4px}
+.chips{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.chip{background:var(--chip);border:1px solid var(--line);border-radius:16px;padding:10px 12px;text-align:left;
+  font:700 13px "Nunito",sans-serif;color:var(--ink);cursor:pointer;transition:transform .15s,border-color .15s}
+.chip:hover{transform:translateY(-2px);border-color:var(--accent)}
+.row-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.row-chips .chip{padding:6px 11px;border-radius:999px;font-size:12px}
+.u{align-self:flex-end;max-width:82%;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;
+  padding:10px 14px;border-radius:18px 18px 4px 18px;font-weight:700;font-size:14px}
+.a{align-self:flex-start;max-width:92%;background:var(--bubbleA);padding:12px 14px;border-radius:18px 18px 18px 4px;font-size:14px;line-height:1.45}
+.card{margin-top:10px;background:var(--chip);border:1px solid var(--line);border-radius:16px;padding:12px}
+.gauge{display:block;margin:0 auto}
+.gtxt{font:800 28px "Nunito",sans-serif;fill:var(--ink)}
+.pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:800;color:#fff}
+.bars div{margin-top:8px;font-size:12px;font-weight:700}
+.bars span{display:block;height:7px;border-radius:7px;background:var(--high);margin-top:3px}
+.btn{width:100%;margin-top:10px;border:0;border-radius:14px;padding:11px;font:800 14px "Nunito",sans-serif;color:#fff;cursor:pointer;
+  background:linear-gradient(135deg,var(--accent),var(--accent2))}
+.btn[disabled]{background:var(--low);cursor:default}
+.dots{display:flex;gap:5px;align-items:center;font-size:13px;color:var(--muted)}
+.dots i{width:7px;height:7px;border-radius:50%;background:var(--accent);animation:b 1s infinite}
+.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+@keyframes b{40%{transform:translateY(-5px)}}
+.foot{padding:10px 14px 14px}
+.note{font-size:11.5px;color:var(--muted);text-align:center;margin-top:8px}
+form{display:flex;gap:8px}
+input{flex:1;min-width:0;border:1px solid var(--line);background:var(--chip);color:var(--ink);border-radius:999px;padding:11px 16px;font:600 14px "Nunito",sans-serif}
+.send{width:44px;border:0;border-radius:50%;color:#fff;font-size:18px;cursor:pointer;background:linear-gradient(135deg,var(--accent),var(--accent2))}
+
+/* launcher */
+.launch{position:absolute;right:0;bottom:0;display:none;align-items:center;gap:10px;border:0;background:none;cursor:pointer;font:800 14px "Nunito",sans-serif;color:var(--ink)}
+.dock.closed .launch{display:flex}
+.dock.closed .botwrap{top:-70px;left:auto;right:0;margin-left:0;transform:scale(.55);transform-origin:bottom right}
+.dock.closed{width:auto}
+.pillbub{background:var(--chip);border:1px solid var(--line);padding:9px 14px;border-radius:999px;box-shadow:var(--shadow)}
+.orb{width:72px;height:72px;visibility:hidden}
+@media (prefers-reduced-motion:reduce){.head,.visor,.eyes,.panel{transition:none}.antenna::after,.dots i{animation:none}.botwrap.nod{animation:none}}
+</style>
+</head>
+<body>
+<button class="theme" id="theme" type="button" aria-label="Switch light or dark theme">Switch theme</button>
+<main class="stage">
+  <h1>Student Support Radar</h1>
+  <p>Move your mouse around the page. DR.DOOM, the assistant at the bottom right, watches where you point and follows your cursor.</p>
+</main>
+
+<div class="dock" id="dock">
+  <div class="botwrap" id="botwrap" aria-hidden="true">
+    <div class="head" id="head">
+      <div class="antenna" id="antenna"></div>
+      <div class="ear l"></div><div class="ear r"></div>
+      <div class="visor" id="visor"><div class="eyes" id="eyes"><div class="eye"></div><div class="eye"></div></div></div>
+    </div>
+    <div class="shoulders"></div>
+  </div>
+
+  <section class="panel" id="panel" aria-label="DR.DOOM assistant">
+    <div class="head-bar">
+      <b>DR.DOOM</b>
+      <button class="x" id="close" type="button" aria-label="Minimise assistant">–</button>
+    </div>
+    <div class="msgs" id="msgs"></div>
+    <div class="foot">
+      <form id="form" autocomplete="off">
+        <input id="input" placeholder="Ask about a student or the cohort" aria-label="Your question">
+        <button class="send" type="submit" aria-label="Send">➤</button>
+      </form>
+      <div class="note">Answers come from your data. You approve every action.</div>
+    </div>
+  </section>
+
+  <button class="launch" id="launch" type="button" aria-label="Open assistant">
+    <span class="pillbub">Who needs help first?</span><span class="orb"></span>
+  </button>
+</div>
+
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  var dock=$("dock"),head=$("head"),visor=$("visor"),eyes=$("eyes"),ant=$("antenna"),wrap=$("botwrap"),msgs=$("msgs"),input=$("input");
+  var approved={};
+
+  /* theme toggle */
+  var root=document.documentElement;
+  $("theme").onclick=function(){
+    var dark=getComputedStyle(root).colorScheme==="dark";
+    root.setAttribute("data-theme",dark?"light":"dark");
+  };
+
+  /* robot follows the cursor */
+  function look(x,y){
+    var r=head.getBoundingClientRect();
+    var cx=r.left+r.width/2, cy=r.top+r.height/2;
+    var dx=Math.max(-1,Math.min(1,(x-cx)/(innerWidth*0.45)));
+    var dy=Math.max(-1,Math.min(1,(y-cy)/(innerHeight*0.45)));
+    head.style.transform="translate("+(dx*6)+"px,"+(dy*4)+"px) rotateY("+(dx*24)+"deg) rotateX("+(-dy*18)+"deg) rotateZ("+(dx*4)+"deg)";
+    visor.style.transform="translate("+(dx*6)+"px,"+(dy*3)+"px)";
+    eyes.style.transform="translate("+(dx*9)+"px,"+(dy*7)+"px)";
+    ant.style.transform="rotate("+(-dx*14)+"deg)";
+  }
+  addEventListener("pointermove",function(e){look(e.clientX,e.clientY)});
+  function lookAtInput(){
+    var r=input.getBoundingClientRect();
+    look(r.left+Math.min(r.width-20,40+input.value.length*7),r.top+r.height/2);
+  }
+  input.addEventListener("focus",lookAtInput);
+  input.addEventListener("input",lookAtInput);
+  look(innerWidth*0.3,innerHeight*0.4);
+
+  /* blinking */
+  (function blink(){
+    setTimeout(function(){
+      visor.classList.add("blink");
+      setTimeout(function(){visor.classList.remove("blink");blink()},140);
+    },2200+Math.random()*2600);
+  })();
+
+  function happy(){
+    visor.classList.add("happy");wrap.classList.remove("nod");void wrap.offsetWidth;wrap.classList.add("nod");
+    setTimeout(function(){visor.classList.remove("happy")},1400);
+  }
+
+  /* open / close */
+  $("close").onclick=function(){dock.classList.add("closed")};
+  $("launch").onclick=function(){dock.classList.remove("closed");setTimeout(function(){input.focus()},250)};
+
+  /* demo answers (a real build would call src/chat_agent.py) */
+  function gauge(p,label,color){
+    var len=157.08,fill=Math.max(0.02,p)*len;
+    return '<svg class="gauge" width="140" height="82" viewBox="0 0 120 70" role="img" aria-label="Risk '+label+'">'+
+      '<path d="M10 60 A50 50 0 0 1 110 60" fill="none" stroke="var(--line)" stroke-width="10" stroke-linecap="round"/>'+
+      '<path d="M10 60 A50 50 0 0 1 110 60" fill="none" stroke="'+color+'" stroke-width="10" stroke-linecap="round" stroke-dasharray="'+fill+' '+len+'"/>'+
+      '<text class="gtxt" x="60" y="58" text-anchor="middle" style="font-size:22px">'+label+'</text></svg>';
+  }
+  function approveBtn(id){
+    return '<button class="btn" data-approve="'+id+'" type="button"'+(approved[id]?' disabled>Approved ✓':'>Approve this plan')+'</button>';
+  }
+  var DATA={
+    cohort:{t:"Here is the cohort at a glance. <b>2,040</b> students are in the action queue. <b>1,808</b> are likely to improve with support and <b>232</b> need intensive help.",
+      f:["Who needs help first?","Why is student 5515 at risk?"]},
+    first:{t:"Start with the quick wins. They have the biggest chance to improve with small changes. Student 5515 is a good first case.",
+      f:["Why is student 5515 at risk?","What is the plan for student 5515?"]},
+    why:{t:"Student 5515 has a very high chance of falling behind. Main reasons:",
+      card:function(){return gauge(.99,"&gt;99%","var(--high)")+'<div style="text-align:center;margin-top:4px"><span class="pill" style="background:var(--high)">High risk</span></div>'+
+        '<div class="bars"><div>Low attendance<span style="width:92%"></span></div><div>Few study hours<span style="width:68%"></span></div><div>No tutoring<span style="width:40%"></span></div></div>'},
+      f:["What is the plan for student 5515?","What if 5515 attended 90%?"]},
+    plan:{t:"Plan for 5515: raise attendance by 10 points, add study hours, and book 2 tutoring sessions. Model-estimated impact, not a guaranteed outcome.",
+      card:function(){return gauge(.15,"15%","var(--med)")+'<div style="text-align:center;font-size:12px;color:var(--muted)">Risk after plan (was &gt;99%)</div>'+approveBtn(5515)},
+      f:["Draft a mentor message for student 1101"]},
+    mentor:{t:"Student 1101 needs intensive support. Suggested mentor message: “Please arrange a one-to-one this week and refer to a counsellor. Small changes alone are unlikely to be enough.”",
+      card:function(){return gauge(.99,"&gt;99%","var(--high)")+'<div style="text-align:center;margin-top:4px"><span class="pill" style="background:var(--high)">Needs intensive support</span></div>'+approveBtn(1101)},
+      f:["Summarise the cohort"]},
+    whatif:{t:"If 5515 attended 90%, the model estimates the risk drops sharply, but attendance alone may not be enough. The full plan works best.",
+      f:["What is the plan for student 5515?"]},
+    out:{t:"That’s outside what I can help with. I can summarise the cohort, explain a student’s risk, show a plan, or draft a message.",
+      f:["Summarise the cohort","Who needs help first?"]},
+    sens:{t:"I only recommend actions based on actionable factors. Gender, family income, school type, distance from home and parental education never drive recommendations.",
+      f:["Summarise the cohort"]}
+  };
+  function route(q){
+    q=q.toLowerCase();
+    if(/gender|income|girl|boy|rich|poor|school type|distance|parent.*educ/.test(q))return "sens";
+    if(/summar|cohort|overview/.test(q))return "cohort";
+    if(/first|priorit/.test(q))return "first";
+    if(/1101|mentor|draft|message/.test(q))return "mentor";
+    if(/what if|attend/.test(q))return "whatif";
+    if(/plan|5515.*(do|help)/.test(q))return "plan";
+    if(/why|risk|5515/.test(q))return "why";
+    return "out";
+  }
+  function esc(s){return s.replace(/[&<>]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;"}[c]})}
+  function add(cls,html){var d=document.createElement("div");d.className=cls;d.innerHTML=html;msgs.appendChild(d);msgs.scrollTop=msgs.scrollHeight;return d}
+
+  function chipsHtml(list,cls){return '<div class="'+cls+'">'+list.map(function(c){return '<button class="chip" type="button">'+c+'</button>'}).join("")+'</div>'}
+
+  function ask(q){
+    q=q.trim();if(!q)return;
+    add("u",esc(q));
+    var t=add("a",'<div class="dots"><i></i><i></i><i></i><span>Reading student data</span></div>');
+    setTimeout(function(){
+      var d=DATA[route(q)];
+      t.innerHTML=d.t+(d.card?'<div class="card">'+d.card()+'</div>':"")+chipsHtml(d.f,"row-chips");
+      msgs.scrollTop=msgs.scrollHeight;happy();
+    },850);
+  }
+
+  msgs.addEventListener("click",function(e){
+    var b=e.target.closest("button");if(!b)return;
+    if(b.dataset.approve){approved[b.dataset.approve]=true;b.disabled=true;b.textContent="Approved ✓";happy();return}
+    if(b.classList.contains("chip"))ask(b.textContent);
+  });
+  $("form").addEventListener("submit",function(e){e.preventDefault();ask(input.value);input.value=""});
+
+  /* opening message */
+  add("",'<div class="hello"><em>232</em> students need intensive support this week.</div><div class="sub">Where shall we start?</div>'+
+    chipsHtml(["Summarise the cohort","Who needs help first?","Why is student 5515 at risk?","Draft a mentor message for student 1101"],"chips"));
+})();
+</script>
+</body>
+</html>

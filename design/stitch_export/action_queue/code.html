@@ -1,0 +1,961 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Action Queue — Student Support Radar</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'cyan-accent': '#06B6D4',
+        'on-cyan-accent': '#001F26',
+        'risk-high-fill': '#EF4444',
+        'risk-medium-fill': '#F59E0B',
+        'risk-low-fill': '#22C55E',
+        'light-primary': '#206777',
+        'light-on-primary': '#EFFBFF',
+        'light-primary-container': '#9DDEF1',
+        'light-on-primary-container': '#00515F',
+        'light-secondary': '#4C6369',
+        'light-on-secondary': '#EFFBFF',
+        'light-secondary-container': '#CEE7EF',
+        'light-on-secondary-container': '#3E555C',
+        'light-surface': '#F6FAFB',
+        'light-surface-dim': '#D2DCDF',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#EFF4F7',
+        'light-surface-container': '#E8EFF2',
+        'light-surface-container-high': '#E1E9EC',
+        'light-surface-container-highest': '#DAE4E8',
+        'light-on-surface': '#2B3437',
+        'light-on-surface-variant': '#576164',
+        'light-outline': '#737C80',
+        'light-outline-variant': '#CBD5D9',
+        'light-risk-high': '#B91A24',
+        'light-on-risk-high': '#FFFFFF',
+        'light-risk-high-container': '#FFDAD7',
+        'light-on-risk-high-container': '#410004',
+        'light-risk-medium': '#855300',
+        'light-on-risk-medium': '#FFFFFF',
+        'light-risk-medium-container': '#FFDDB8',
+        'light-on-risk-medium-container': '#2A1700',
+        'light-risk-low': '#006E2F',
+        'light-on-risk-low': '#FFFFFF',
+        'light-risk-low-container': '#D3F9DC',
+        'light-on-risk-low-container': '#002109',
+        'light-error': '#A83836',
+        'light-on-error': '#FFF7F6',
+        'light-error-container': '#FFDAD7',
+        'light-on-error-container': '#6E0A12',
+        'dark-primary': '#9ECEDC',
+        'dark-on-primary': '#114652',
+        'dark-primary-container': '#285965',
+        'dark-on-primary-container': '#BAEBF9',
+        'dark-secondary': '#B2CBD2',
+        'dark-on-secondary': '#2D444A',
+        'dark-secondary-container': '#283F45',
+        'dark-on-secondary-container': '#ABC3CB',
+        'dark-surface': '#0A0F10',
+        'dark-surface-dim': '#0A0F10',
+        'dark-surface-bright': '#242E30',
+        'dark-surface-container-lowest': '#070B0C',
+        'dark-surface-container-low': '#0E1416',
+        'dark-surface-container': '#141B1D',
+        'dark-surface-container-high': '#192123',
+        'dark-surface-container-highest': '#1E272A',
+        'dark-on-surface': '#DDE7EB',
+        'dark-on-surface-variant': '#A3ADB0',
+        'dark-outline': '#6D777A',
+        'dark-outline-variant': '#2C3538',
+        'dark-risk-high': '#FFB3AD',
+        'dark-on-risk-high': '#68000A',
+        'dark-risk-high-container': '#5C1418',
+        'dark-on-risk-high-container': '#FFDAD7',
+        'dark-risk-medium': '#FFB95F',
+        'dark-on-risk-medium': '#472A00',
+        'dark-risk-medium-container': '#4E3000',
+        'dark-on-risk-medium-container': '#FFDDB8',
+        'dark-risk-low': '#4AE176',
+        'dark-on-risk-low': '#003915',
+        'dark-risk-low-container': '#0B4220',
+        'dark-on-risk-low-container': '#C5FFC9',
+        'dark-error': '#FA746F',
+        'dark-on-error': '#490006',
+        'dark-error-container': '#871F21',
+        'dark-on-error-container': '#FF9993',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '32px',
+      },
+      fontFamily: {
+        'display': ['"Red Hat Text"', 'sans-serif'],
+        'headline': ['"Red Hat Text"', 'sans-serif'],
+        'title': ['"Radio Canada Big"', 'sans-serif'],
+        'body': ['"Radio Canada Big"', 'sans-serif'],
+        'label': ['"Radio Canada Big"', 'sans-serif'],
+        'mono': ['"Fira Code"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'headline-sm': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.25px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '220ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@500&amp;family=Radio+Canada+Big:wght@400;500;600;700&amp;family=Red+Hat+Text:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; } [hidden] { display: none !important; }</style>
+</head>
+<body class="bg-light-surface text-light-on-surface dark:bg-dark-surface dark:text-dark-on-surface font-body antialiased transition-colors duration-state-change ease-state-change">
+  <div class="min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Top Navigation Bar -->
+    <header class="sticky top-0 z-20 bg-light-surface-container-lowest border-b border-light-outline-variant dark:bg-dark-surface-container-low dark:border-dark-outline-variant">
+      <div class="max-w-7xl mx-auto px-gutter-xl h-20 flex items-center justify-between gap-gutter-lg">
+        <!-- Brand -->
+        <div class="flex items-center gap-gutter-sm shrink-0">
+          <div class="w-10 h-10 rounded-full bg-cyan-accent text-on-cyan-accent flex items-center justify-center">
+            <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">radar</span>
+          </div>
+          <span data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface">Student Support Radar</span>
+        </div>
+
+        <!-- Primary Navigation -->
+        <nav aria-label="Main navigation" class="hidden md:flex items-center gap-gutter-xs">
+          <a href="../overview-light/OverviewLight.html" class="px-gutter-md py-gutter-sm rounded-full text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low dark:text-dark-on-surface-variant dark:hover:text-dark-on-surface dark:hover:bg-dark-surface-container transition-colors duration-state-change ease-state-change">
+            <span data-design-text-token="label-lg" class="font-body text-label-lg">Overview</span>
+          </a>
+          <a href="../students/Students.html" class="px-gutter-md py-gutter-sm rounded-full text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low dark:text-dark-on-surface-variant dark:hover:text-dark-on-surface dark:hover:bg-dark-surface-container transition-colors duration-state-change ease-state-change">
+            <span data-design-text-token="label-lg" class="font-body text-label-lg">Students</span>
+          </a>
+          <a href="#action-queue" aria-current="page" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-full bg-light-primary-container text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-on-primary-container transition-colors duration-state-change ease-state-change">
+            <span data-design-text-token="label-lg" class="font-body text-label-lg">Action Queue</span>
+            <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" class="inline-flex items-center justify-center px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container-lowest text-light-on-primary-container dark:bg-dark-surface-container dark:text-dark-on-primary-container">
+              <span data-design-text-token="label-md" class="font-body text-label-md tabular-nums">2,040</span>
+            </span>
+          </a>
+          <a href="#ask-assistant" class="px-gutter-md py-gutter-sm rounded-full text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low dark:text-dark-on-surface-variant dark:hover:text-dark-on-surface dark:hover:bg-dark-surface-container transition-colors duration-state-change ease-state-change">
+            <span data-design-text-token="label-lg" class="font-body text-label-lg">Ask Assistant</span>
+          </a>
+          <a href="#trust-fairness" class="px-gutter-md py-gutter-sm rounded-full text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low dark:text-dark-on-surface-variant dark:hover:text-dark-on-surface dark:hover:bg-dark-surface-container transition-colors duration-state-change ease-state-change">
+            <span data-design-text-token="label-lg" class="font-body text-label-lg">Trust &amp; Fairness</span>
+          </a>
+        </nav>
+
+        <!-- Theme Toggle on the Right -->
+        <div class="flex items-center gap-gutter-sm shrink-0">
+          <button id="theme-toggle" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Toggle light or dark theme" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-md h-10 rounded-full bg-light-surface-container-low text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-container-high dark:text-dark-on-surface dark:border-dark-outline-variant hover:border-cyan-accent dark:hover:border-cyan-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-accent transition-colors duration-state-change ease-state-change">
+            <span id="theme-icon" class="material-symbols-outlined text-title-md" aria-hidden="true">dark_mode</span>
+            <span id="theme-label" data-design-text-token="label-md" class="font-body text-label-md">Dark mode</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-gutter-xl pt-section pb-32 flex flex-col gap-gutter-xl">
+
+      <!-- Page Intro -->
+      <section class="flex flex-col gap-gutter-xs">
+        <div class="flex flex-wrap items-center gap-gutter-md">
+          <h1 data-design-text-token="display-lg" class="font-display text-display-lg-mobile md:text-display-lg text-light-on-surface dark:text-dark-on-surface text-balance">
+            Who to help first
+          </h1>
+          <span class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-primary-container text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-on-primary-container shrink-0">
+            <span class="material-symbols-outlined text-body-md" aria-hidden="true">verified_user</span>
+            <span data-design-text-token="label-md" class="font-body text-label-md">Advisor approves every action</span>
+          </span>
+        </div>
+        <p data-design-text-token="body-lg" class="font-body text-body-lg text-light-on-surface-variant dark:text-dark-on-surface-variant text-pretty max-w-prose">
+          Students are ranked so the biggest wins come first. You approve every plan.
+        </p>
+        <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant text-pretty max-w-prose">
+          Risk is based on exam scores, an early warning sign of dropout.
+        </p>
+      </section>
+
+      <!-- Two Summary Cards -->
+      <section aria-label="Action queue summary" class="grid grid-cols-1 md:grid-cols-2 gap-gutter-lg items-stretch">
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full rounded-lg bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg shadow-sm dark:bg-dark-surface-container dark:border-dark-outline-variant flex flex-col justify-between gap-gutter-sm">
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <div class="inline-flex items-center gap-gutter-sm">
+              <span class="w-2.5 h-2.5 rounded-full bg-risk-low-fill shrink-0" aria-hidden="true"></span>
+              <span data-design-text-token="label-lg" class="font-body text-label-lg text-light-on-surface dark:text-dark-on-surface">Likely to improve with support</span>
+            </div>
+            <p data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface tabular-nums">1,808</p>
+          </div>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            A few changes could lower their risk.
+          </p>
+        </article>
+
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full rounded-lg bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg shadow-sm dark:bg-dark-surface-container dark:border-dark-outline-variant flex flex-col justify-between gap-gutter-sm">
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <div class="inline-flex items-center gap-gutter-sm">
+              <span class="w-2.5 h-2.5 rounded-full bg-risk-high-fill shrink-0" aria-hidden="true"></span>
+              <span data-design-text-token="label-lg" class="font-body text-label-lg text-light-on-surface dark:text-dark-on-surface">Needs intensive support</span>
+            </div>
+            <p data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface tabular-nums">232</p>
+          </div>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            They need one-to-one help and a counsellor.
+          </p>
+        </article>
+      </section>
+
+      <!-- Sort Control & Count -->
+      <section aria-label="Queue sorting" class="flex flex-wrap items-center justify-between gap-gutter-md">
+        <div class="inline-flex items-center gap-gutter-xs rounded-full bg-light-surface-container-lowest border border-light-outline-variant px-gutter-md h-10 dark:bg-dark-surface-container dark:border-dark-outline-variant focus-within:ring-2 focus-within:ring-cyan-accent">
+          <span class="material-symbols-outlined text-title-md text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true">sort</span>
+          <select id="queue-sort" aria-label="Sort action queue" class="bg-transparent border-0 py-0 pl-0 pr-gutter-lg font-body text-label-lg text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-0">
+            <option value="quick-wins">Quick wins first</option>
+            <option value="highest-risk">Highest risk</option>
+            <option value="intensive">Needs intensive support</option>
+          </select>
+        </div>
+
+        <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+          Showing top 50 of 2,040
+        </span>
+      </section>
+
+      <!-- Main Split: Priority Table (Left) + Selected Student Plan Card (Right) -->
+      <section aria-label="Priority queue and plan review" class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+
+        <!-- Left Side (Wide): Priority Table -->
+        <div class="lg:col-span-8 rounded-lg bg-light-surface-container-lowest border border-light-outline-variant shadow-sm dark:bg-dark-surface-container dark:border-dark-outline-variant overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-high">
+                  <th scope="col" class="px-gutter-sm py-gutter-md font-body text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap">
+                    <span data-design-text-token="label-md">Priority</span>
+                  </th>
+                  <th scope="col" class="px-gutter-xs py-gutter-md font-body text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap">
+                    <span data-design-text-token="label-md">Student</span>
+                  </th>
+                  <th scope="col" class="px-gutter-xs py-gutter-md font-body text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap">
+                    <span data-design-text-token="label-md">Risk level</span>
+                  </th>
+                  <th scope="col" class="px-gutter-xs py-gutter-md font-body text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    <span data-design-text-token="label-md">Chance of falling behind</span>
+                  </th>
+                  <th scope="col" class="px-gutter-xs py-gutter-md font-body text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    <span data-design-text-token="label-md">Main reasons</span>
+                  </th>
+                  <th scope="col" class="px-gutter-xs py-gutter-md font-body text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    <span data-design-text-token="label-md">Suggested plan</span>
+                  </th>
+                  <th scope="col" class="px-gutter-sm py-gutter-md font-body text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap">
+                    <span data-design-text-token="label-md">Expected result</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody id="queue-tbody" class="divide-y divide-light-outline-variant dark:divide-dark-outline-variant">
+                <!-- Row 1: Student #5515 (Selected) -->
+                <tr data-student="5515" data-risk="high" data-outcome="improve" data-chance="99" data-after="15" aria-selected="true" class="queue-row cursor-pointer bg-light-primary-container/30 dark:bg-dark-primary-container/30 hover:bg-light-primary-container/40 dark:hover:bg-dark-primary-container/40 transition-colors duration-state-change ease-state-change">
+                  <td class="px-gutter-xs py-gutter-md whitespace-nowrap">
+                    <span data-design-text-token="label-lg" class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-cyan-accent text-on-cyan-accent font-body text-label-lg tabular-nums">1</span>
+                  </td>
+                  <td class="px-gutter-xs py-gutter-md whitespace-nowrap">
+                    <span data-design-text-token="body-md" class="font-mono text-body-md text-light-on-surface dark:text-dark-on-surface">Student #5515</span>
+                  </td>
+                  <td class="px-gutter-xs py-gutter-md whitespace-nowrap">
+                    <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-risk-high-container text-light-on-risk-high-container dark:bg-dark-risk-high-container dark:text-dark-on-risk-high-container shrink-0">
+                      <span class="w-2 h-2 rounded-full bg-risk-high-fill" aria-hidden="true"></span>
+                      <span data-design-text-token="label-md" class="font-body text-label-md">High chance</span>
+                    </span>
+                  </td>
+                  <td class="px-gutter-xs py-gutter-md whitespace-nowrap">
+                    <div class="flex items-center gap-gutter-sm">
+                      <div class="w-10 h-1.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container-highest overflow-hidden shrink-0">
+                        <div class="h-full w-full rounded-full bg-risk-high-fill"></div>
+                      </div>
+                      <span data-design-text-token="label-lg" class="font-body text-label-lg text-light-on-surface dark:text-dark-on-surface tabular-nums">&gt;99%</span>
+                    </div>
+                  </td>
+                  <td class="px-gutter-xs py-gutter-md">
+                    <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">Low attendance, few study hours, no tutoring</span>
+                  </td>
+                  <td class="px-gutter-xs py-gutter-md">
+                    <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">Raise attendance, add tutoring</span>
+                  </td>
+                  <td class="px-gutter-xs py-gutter-md whitespace-nowrap">
+                    <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-risk-low-container text-light-on-risk-low-container dark:bg-dark-risk-low-container dark:text-dark-on-risk-low-container shrink-0">
+                      <span class="w-2 h-2 rounded-full bg-risk-low-fill" aria-hidden="true"></span>
+                      <span data-design-text-token="label-md" class="font-body text-label-md">Likely to improve</span>
+                    </span>
+                  </td>
+                </tr>
+
+                <!-- Row 2: Student #3918 -->
+                <tr data-student="3918" data-risk="high" data-outcome="improve" data-chance="88" data-after="21" aria-selected="false" class="queue-row cursor-pointer hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high transition-colors duration-state-change ease-state-change">
+                  <td class="px-gutter-xs py-gutter-md whitespace-nowrap">
+                    <span data-design-text-token="label-lg" class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-light-surface-container text-light-on-surface dark:bg-dark-surface-container-high dark:text-dark-on-surface font-body text-label-lg tabular-nums">2</span>
+                  </td>
+                  <td class="px-gutter-xs py-gutter-md whitespace-nowrap">
+                    <span data-design-text-token="body-md" class="font-mono text-body-md text-light-on-surface dark:text-dark-on-surface">Student #3918</span>
+                  </td>
+                  <td class="px-gutter-xs py-gutter-md whitespace-nowrap">
+                    <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-risk-high-container text-light-on-risk-high-container dark:bg-dark-risk-high-container dark:text-dark-on-risk-high-container shrink-0">
+                      <span class="w-2 h-2 rounded-full bg-risk-high-fill" aria-hidden="true"></span>
+                      <span data-design-text-token="label-md" class="font-body text-label-md">High chance</span>
+                    </span>
+                  </td>
+                  <td class="px-gutter-xs py-gutter-md whitespace-nowrap">
+                    <div class="flex items-center gap-gutter-sm">
+                      <div class="w-10 h-1.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container-highest overflow-hidden shrink-0">
+                        <div class="h-full w-5/6 rounded-full bg-risk-high-fill"></div>
+                      </div>
+                      <span data-design-text-token="label-lg" class="font-body text-label-lg text-light-on-surface dark:text-dark-on-surface tabular-nums">88%</span>
+                    </div>
+                  </td>
+                  <td class="px-gutter-xs py-gutter-md">
+                    <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">Few study hours, no tutoring, limited resources</span>
+                  </td>
+                  <td class="px-gutter-xs py-gutter-md">
+                    <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">Add tutoring, add study hours</span>
+                  </td>
+                  <td class="px-gutter-xs py-gutter-md whitespace-nowrap">
+                    <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-risk-low-container text-light-on-risk-low-container dark:bg-dark-risk-low-container dark:text-dark-on-risk-low-container shrink-0">
+                      <span class="w-2 h-2 rounded-full bg-risk-low-fill" aria-hidden="true"></span>
+                      <span data-design-text-token="label-md" class="font-body text-label-md">Likely to improve</span>
+                    </span>
+                  </td>
+                </tr>
+
+                <!-- Row 3: Student #4819 -->
+                <tr data-student="4819" data-risk="high" data-outcome="improve" data-chance="74" data-after="19" aria-selected="false" class="queue-row cursor-pointer hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high transition-colors duration-state-change ease-state-change">
+                  <td class="px-gutter-xs py-gutter-md whitespace-nowrap">
+                    <span data-design-text-token="label-lg" class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-light-surface-container text-light-on-surface dark:bg-dark-surface-container-high dark:text-dark-on-surface font-body text-label-lg tabular-nums">3</span>
+                  </td>
+                  <td class="px-gutter-xs py-gutter-md whitespace-nowrap">
+                    <span data-design-text-token="body-md" class="font-mono text-body-md text-light-on-surface dark:text-dark-on-surface">Student #4819</span>
+                  </td>
+                  <td class="px-gutter-xs py-gutter-md whitespace-nowrap">
+                    <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-risk-high-container text-light-on-risk-high-container dark:bg-dark-risk-high-container dark:text-dark-on-risk-high-container shrink-0">
+                      <span class="w-2 h-2 rounded-full bg-risk-high-fill" aria-hidden="true"></span>
+                      <span data-design-text-token="label-md" class="font-body text-label-md">High chance</span>
+                    </span>
+                  </td>
+                  <td class="px-gutter-xs py-gutter-md whitespace-nowrap">
+                    <div class="flex items-center gap-gutter-sm">
+                      <div class="w-10 h-1.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container-highest overflow-hidden shrink-0">
+                        <div class="h-full w-3/4 rounded-full bg-risk-high-fill"></div>
+                      </div>
+                      <span data-design-text-token="label-lg" class="font-body text-label-lg text-light-on-surface dark:text-dark-on-surface tabular-nums">74%</span>
+                    </div>
+                  </td>
+                  <td class="px-gutter-xs py-gutter-md">
+                    <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">Few study hours, no tutoring, no internet access</span>
+                  </td>
+                  <td class="px-gutter-xs py-gutter-md">
+                    <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">Add tutoring, improve access to resources</span>
+                  </td>
+                  <td class="px-gutter-xs py-gutter-md whitespace-nowrap">
+                    <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-risk-low-container text-light-on-risk-low-container dark:bg-dark-risk-low-container dark:text-dark-on-risk-low-container shrink-0">
+                      <span class="w-2 h-2 rounded-full bg-risk-low-fill" aria-hidden="true"></span>
+                      <span data-design-text-token="label-md" class="font-body text-label-md">Likely to improve</span>
+                    </span>
+                  </td>
+                </tr>
+
+                <!-- Row 4: Student #4412 -->
+                <tr data-student="4412" data-risk="medium" data-outcome="improve" data-chance="52" data-after="14" aria-selected="false" class="queue-row cursor-pointer hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high transition-colors duration-state-change ease-state-change">
+                  <td class="px-gutter-xs py-gutter-md whitespace-nowrap">
+                    <span data-design-text-token="label-lg" class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-light-surface-container text-light-on-surface dark:bg-dark-surface-container-high dark:text-dark-on-surface font-body text-label-lg tabular-nums">4</span>
+                  </td>
+                  <td class="px-gutter-xs py-gutter-md whitespace-nowrap">
+                    <span data-design-text-token="body-md" class="font-mono text-body-md text-light-on-surface dark:text-dark-on-surface">Student #4412</span>
+                  </td>
+                  <td class="px-gutter-xs py-gutter-md whitespace-nowrap">
+                    <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-risk-medium-container text-light-on-risk-medium-container dark:bg-dark-risk-medium-container dark:text-dark-on-risk-medium-container shrink-0">
+                      <span class="w-2 h-2 rounded-full bg-risk-medium-fill" aria-hidden="true"></span>
+                      <span data-design-text-token="label-md" class="font-body text-label-md">Medium chance</span>
+                    </span>
+                  </td>
+                  <td class="px-gutter-xs py-gutter-md whitespace-nowrap">
+                    <div class="flex items-center gap-gutter-sm">
+                      <div class="w-10 h-1.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container-highest overflow-hidden shrink-0">
+                        <div class="h-full w-1/2 rounded-full bg-risk-medium-fill"></div>
+                      </div>
+                      <span data-design-text-token="label-lg" class="font-body text-label-lg text-light-on-surface dark:text-dark-on-surface tabular-nums">52%</span>
+                    </div>
+                  </td>
+                  <td class="px-gutter-xs py-gutter-md">
+                    <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">Few study hours, no tutoring, little sleep</span>
+                  </td>
+                  <td class="px-gutter-xs py-gutter-md">
+                    <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">Add study hours, add tutoring</span>
+                  </td>
+                  <td class="px-gutter-xs py-gutter-md whitespace-nowrap">
+                    <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-risk-low-container text-light-on-risk-low-container dark:bg-dark-risk-low-container dark:text-dark-on-risk-low-container shrink-0">
+                      <span class="w-2 h-2 rounded-full bg-risk-low-fill" aria-hidden="true"></span>
+                      <span data-design-text-token="label-md" class="font-body text-label-md">Likely to improve</span>
+                    </span>
+                  </td>
+                </tr>
+
+                <!-- Row 5: Student #5190 -->
+                <tr data-student="5190" data-risk="medium" data-outcome="improve" data-chance="38" data-after="11" aria-selected="false" class="queue-row cursor-pointer hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high transition-colors duration-state-change ease-state-change">
+                  <td class="px-gutter-xs py-gutter-md whitespace-nowrap">
+                    <span data-design-text-token="label-lg" class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-light-surface-container text-light-on-surface dark:bg-dark-surface-container-high dark:text-dark-on-surface font-body text-label-lg tabular-nums">5</span>
+                  </td>
+                  <td class="px-gutter-xs py-gutter-md whitespace-nowrap">
+                    <span data-design-text-token="body-md" class="font-mono text-body-md text-light-on-surface dark:text-dark-on-surface">Student #5190</span>
+                  </td>
+                  <td class="px-gutter-xs py-gutter-md whitespace-nowrap">
+                    <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-risk-medium-container text-light-on-risk-medium-container dark:bg-dark-risk-medium-container dark:text-dark-on-risk-medium-container shrink-0">
+                      <span class="w-2 h-2 rounded-full bg-risk-medium-fill" aria-hidden="true"></span>
+                      <span data-design-text-token="label-md" class="font-body text-label-md">Medium chance</span>
+                    </span>
+                  </td>
+                  <td class="px-gutter-xs py-gutter-md whitespace-nowrap">
+                    <div class="flex items-center gap-gutter-sm">
+                      <div class="w-10 h-1.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container-highest overflow-hidden shrink-0">
+                        <div class="h-full w-2/5 rounded-full bg-risk-medium-fill"></div>
+                      </div>
+                      <span data-design-text-token="label-lg" class="font-body text-label-lg text-light-on-surface dark:text-dark-on-surface tabular-nums">38%</span>
+                    </div>
+                  </td>
+                  <td class="px-gutter-xs py-gutter-md">
+                    <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">Few study hours, low motivation</span>
+                  </td>
+                  <td class="px-gutter-xs py-gutter-md">
+                    <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">Add study hours, motivation check-in</span>
+                  </td>
+                  <td class="px-gutter-xs py-gutter-md whitespace-nowrap">
+                    <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-risk-low-container text-light-on-risk-low-container dark:bg-dark-risk-low-container dark:text-dark-on-risk-low-container shrink-0">
+                      <span class="w-2 h-2 rounded-full bg-risk-low-fill" aria-hidden="true"></span>
+                      <span data-design-text-token="label-md" class="font-body text-label-md">Likely to improve</span>
+                    </span>
+                  </td>
+                </tr>
+
+                <!-- Row 6: Student #6204 -->
+                <tr data-student="6204" data-risk="medium" data-outcome="improve" data-chance="15" data-after="6" aria-selected="false" class="queue-row cursor-pointer hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high transition-colors duration-state-change ease-state-change">
+                  <td class="px-gutter-xs py-gutter-md whitespace-nowrap">
+                    <span data-design-text-token="label-lg" class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-light-surface-container text-light-on-surface dark:bg-dark-surface-container-high dark:text-dark-on-surface font-body text-label-lg tabular-nums">6</span>
+                  </td>
+                  <td class="px-gutter-xs py-gutter-md whitespace-nowrap">
+                    <span data-design-text-token="body-md" class="font-mono text-body-md text-light-on-surface dark:text-dark-on-surface">Student #6204</span>
+                  </td>
+                  <td class="px-gutter-xs py-gutter-md whitespace-nowrap">
+                    <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-risk-medium-container text-light-on-risk-medium-container dark:bg-dark-risk-medium-container dark:text-dark-on-risk-medium-container shrink-0">
+                      <span class="w-2 h-2 rounded-full bg-risk-medium-fill" aria-hidden="true"></span>
+                      <span data-design-text-token="label-md" class="font-body text-label-md">Medium chance</span>
+                    </span>
+                  </td>
+                  <td class="px-gutter-xs py-gutter-md whitespace-nowrap">
+                    <div class="flex items-center gap-gutter-sm">
+                      <div class="w-10 h-1.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container-highest overflow-hidden shrink-0">
+                        <div class="h-full w-1/6 rounded-full bg-risk-medium-fill"></div>
+                      </div>
+                      <span data-design-text-token="label-lg" class="font-body text-label-lg text-light-on-surface dark:text-dark-on-surface tabular-nums">15%</span>
+                    </div>
+                  </td>
+                  <td class="px-gutter-xs py-gutter-md">
+                    <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">Low parental involvement, limited resources</span>
+                  </td>
+                  <td class="px-gutter-xs py-gutter-md">
+                    <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">Motivation check-in, improve access to resources</span>
+                  </td>
+                  <td class="px-gutter-xs py-gutter-md whitespace-nowrap">
+                    <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-risk-low-container text-light-on-risk-low-container dark:bg-dark-risk-low-container dark:text-dark-on-risk-low-container shrink-0">
+                      <span class="w-2 h-2 rounded-full bg-risk-low-fill" aria-hidden="true"></span>
+                      <span data-design-text-token="label-md" class="font-body text-label-md">Likely to improve</span>
+                    </span>
+                  </td>
+                </tr>
+
+                <!-- Row 7: Student #1101 (Needs intensive support) -->
+                <tr data-student="1101" data-risk="high" data-outcome="intensive" data-chance="99" data-after="78" aria-selected="false" class="queue-row cursor-pointer hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high transition-colors duration-state-change ease-state-change">
+                  <td class="px-gutter-xs py-gutter-md whitespace-nowrap">
+                    <span data-design-text-token="label-lg" class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-light-surface-container text-light-on-surface dark:bg-dark-surface-container-high dark:text-dark-on-surface font-body text-label-lg tabular-nums">7</span>
+                  </td>
+                  <td class="px-gutter-xs py-gutter-md whitespace-nowrap">
+                    <span data-design-text-token="body-md" class="font-mono text-body-md text-light-on-surface dark:text-dark-on-surface">Student #1101</span>
+                  </td>
+                  <td class="px-gutter-xs py-gutter-md whitespace-nowrap">
+                    <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-risk-high-container text-light-on-risk-high-container dark:bg-dark-risk-high-container dark:text-dark-on-risk-high-container shrink-0">
+                      <span class="w-2 h-2 rounded-full bg-risk-high-fill" aria-hidden="true"></span>
+                      <span data-design-text-token="label-md" class="font-body text-label-md">High chance</span>
+                    </span>
+                  </td>
+                  <td class="px-gutter-xs py-gutter-md whitespace-nowrap">
+                    <div class="flex items-center gap-gutter-sm">
+                      <div class="w-10 h-1.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container-highest overflow-hidden shrink-0">
+                        <div class="h-full w-full rounded-full bg-risk-high-fill"></div>
+                      </div>
+                      <span data-design-text-token="label-lg" class="font-body text-label-lg text-light-on-surface dark:text-dark-on-surface tabular-nums">&gt;99%</span>
+                    </div>
+                  </td>
+                  <td class="px-gutter-xs py-gutter-md">
+                    <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">Low attendance, low motivation, low parental involvement</span>
+                  </td>
+                  <td class="px-gutter-xs py-gutter-md">
+                    <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">Motivation check-in, counsellor referral</span>
+                  </td>
+                  <td class="px-gutter-xs py-gutter-md whitespace-nowrap">
+                    <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-risk-high-container text-light-on-risk-high-container dark:bg-dark-risk-high-container dark:text-dark-on-risk-high-container shrink-0">
+                      <span class="w-2 h-2 rounded-full bg-risk-high-fill" aria-hidden="true"></span>
+                      <span data-design-text-token="label-md" class="font-body text-label-md">Needs intensive support</span>
+                    </span>
+                  </td>
+                </tr>
+
+                <!-- Row 8: Student #2740 (Needs intensive support) -->
+                <tr data-student="2740" data-risk="high" data-outcome="intensive" data-chance="82" data-after="64" aria-selected="false" class="queue-row cursor-pointer hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high transition-colors duration-state-change ease-state-change">
+                  <td class="px-gutter-xs py-gutter-md whitespace-nowrap">
+                    <span data-design-text-token="label-lg" class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-light-surface-container text-light-on-surface dark:bg-dark-surface-container-high dark:text-dark-on-surface font-body text-label-lg tabular-nums">8</span>
+                  </td>
+                  <td class="px-gutter-xs py-gutter-md whitespace-nowrap">
+                    <span data-design-text-token="body-md" class="font-mono text-body-md text-light-on-surface dark:text-dark-on-surface">Student #2740</span>
+                  </td>
+                  <td class="px-gutter-xs py-gutter-md whitespace-nowrap">
+                    <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-risk-high-container text-light-on-risk-high-container dark:bg-dark-risk-high-container dark:text-dark-on-risk-high-container shrink-0">
+                      <span class="w-2 h-2 rounded-full bg-risk-high-fill" aria-hidden="true"></span>
+                      <span data-design-text-token="label-md" class="font-body text-label-md">High chance</span>
+                    </span>
+                  </td>
+                  <td class="px-gutter-xs py-gutter-md whitespace-nowrap">
+                    <div class="flex items-center gap-gutter-sm">
+                      <div class="w-10 h-1.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container-highest overflow-hidden shrink-0">
+                        <div class="h-full w-4/5 rounded-full bg-risk-high-fill"></div>
+                      </div>
+                      <span data-design-text-token="label-lg" class="font-body text-label-lg text-light-on-surface dark:text-dark-on-surface tabular-nums">82%</span>
+                    </div>
+                  </td>
+                  <td class="px-gutter-xs py-gutter-md">
+                    <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">Low attendance, learning difficulty, little sleep</span>
+                  </td>
+                  <td class="px-gutter-xs py-gutter-md">
+                    <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">Raise attendance, counsellor referral</span>
+                  </td>
+                  <td class="px-gutter-sm py-gutter-md whitespace-nowrap">
+                    <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-risk-high-container text-light-on-risk-high-container dark:bg-dark-risk-high-container dark:text-dark-on-risk-high-container shrink-0">
+                      <span class="w-2 h-2 rounded-full bg-risk-high-fill" aria-hidden="true"></span>
+                      <span data-design-text-token="label-md" class="font-body text-label-md">Needs intensive support</span>
+                    </span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Right Side (Narrow): Plan Card for Selected Student #5515 -->
+        <aside aria-label="Selected student plan" class="lg:col-span-4 rounded-lg bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg shadow-sm dark:bg-dark-surface-container dark:border-dark-outline-variant flex flex-col gap-gutter-lg">
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <h2 id="plan-student-id" data-design-text-token="headline-sm" class="font-mono text-headline-sm text-light-on-surface dark:text-dark-on-surface">Student #5515</h2>
+            <span id="plan-outcome-badge" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-risk-low-container text-light-on-risk-low-container dark:bg-dark-risk-low-container dark:text-dark-on-risk-low-container shrink-0">
+              <span class="w-2 h-2 rounded-full bg-risk-low-fill" aria-hidden="true"></span>
+              <span data-design-text-token="label-md" class="font-body text-label-md">Likely to improve</span>
+            </span>
+          </div>
+
+          <!-- 1. Before and after -->
+          <div class="flex flex-col gap-gutter-sm">
+            <h3 data-design-text-token="label-lg" class="font-body text-label-lg text-light-on-surface-variant dark:text-dark-on-surface-variant">Before and after</h3>
+            <div class="rounded-md bg-light-surface-container-low dark:bg-dark-surface-container-high p-gutter-md flex items-center justify-around gap-gutter-sm">
+              <!-- Now Gauge -->
+              <div class="flex flex-col items-center gap-gutter-xs">
+                <div class="relative w-16 h-16 flex items-center justify-center">
+                  <svg viewBox="0 0 64 64" class="w-16 h-16 -rotate-90" aria-hidden="true">
+                    <circle cx="32" cy="32" r="26" fill="none" stroke="currentColor" stroke-width="6" class="text-light-outline-variant dark:text-dark-outline-variant opacity-40"></circle>
+                    <circle id="gauge-now-ring" cx="32" cy="32" r="26" fill="none" stroke="#EF4444" stroke-width="6" stroke-linecap="round" stroke-dasharray="163.36" stroke-dashoffset="1.6"></circle>
+                  </svg>
+                  <span id="gauge-now-text" data-design-text-token="label-lg" class="absolute font-body text-label-lg text-light-on-surface dark:text-dark-on-surface tabular-nums">&gt;99%</span>
+                </div>
+                <span data-design-text-token="label-md" class="font-body text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Now</span>
+              </div>
+
+              <!-- Green Arrow -->
+              <div class="flex items-center justify-center text-risk-low-fill">
+                <span class="material-symbols-outlined text-headline-md" aria-hidden="true">arrow_forward</span>
+              </div>
+
+              <!-- After Plan Gauge -->
+              <div class="flex flex-col items-center gap-gutter-xs">
+                <div class="relative w-16 h-16 flex items-center justify-center">
+                  <svg viewBox="0 0 64 64" class="w-16 h-16 -rotate-90" aria-hidden="true">
+                    <circle cx="32" cy="32" r="26" fill="none" stroke="currentColor" stroke-width="6" class="text-light-outline-variant dark:text-dark-outline-variant opacity-40"></circle>
+                    <circle id="gauge-after-ring" cx="32" cy="32" r="26" fill="none" stroke="#22C55E" stroke-width="6" stroke-linecap="round" stroke-dasharray="163.36" stroke-dashoffset="138.8"></circle>
+                  </svg>
+                  <span id="gauge-after-text" data-design-text-token="label-lg" class="absolute font-body text-label-lg text-light-on-surface dark:text-dark-on-surface tabular-nums">15%</span>
+                </div>
+                <span data-design-text-token="label-md" class="font-body text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">After plan</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. Plan (3 short action lines) -->
+          <div class="flex flex-col gap-gutter-sm">
+            <h3 data-design-text-token="label-lg" class="font-body text-label-lg text-light-on-surface-variant dark:text-dark-on-surface-variant">Plan</h3>
+            <ul id="plan-steps" class="flex flex-col gap-gutter-xs">
+              <li class="flex items-start gap-gutter-sm">
+                <span class="material-symbols-outlined text-title-md text-cyan-accent shrink-0" aria-hidden="true">check_circle</span>
+                <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">Raise attendance with a weekly check-in</span>
+              </li>
+              <li class="flex items-start gap-gutter-sm">
+                <span class="material-symbols-outlined text-title-md text-cyan-accent shrink-0" aria-hidden="true">check_circle</span>
+                <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">Add tutoring twice a week</span>
+              </li>
+              <li class="flex items-start gap-gutter-sm">
+                <span class="material-symbols-outlined text-title-md text-cyan-accent shrink-0" aria-hidden="true">check_circle</span>
+                <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">Add study hours in a quiet space</span>
+              </li>
+            </ul>
+          </div>
+
+          <!-- 3. Message for (Tabs + Editable Draft) -->
+          <div class="flex flex-col gap-gutter-sm">
+            <div class="flex items-center justify-between gap-gutter-sm flex-wrap">
+              <h3 data-design-text-token="label-lg" class="font-body text-label-lg text-light-on-surface-variant dark:text-dark-on-surface-variant">Message for</h3>
+              <div role="tablist" aria-label="Message audience" class="inline-flex items-center gap-gutter-xs p-gutter-xs rounded-full bg-light-surface-container-low dark:bg-dark-surface-container-high">
+                <button type="button" role="tab" aria-selected="true" data-audience="Mentor" class="audience-tab px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container-lowest text-light-on-surface shadow-sm dark:bg-dark-surface-container-highest dark:text-dark-on-surface transition-colors duration-state-change ease-state-change">
+                  <span data-design-text-token="label-md" class="font-body text-label-md">Mentor</span>
+                </button>
+                <button type="button" role="tab" aria-selected="false" data-audience="Student" class="audience-tab px-gutter-sm py-gutter-xs rounded-full text-light-on-surface-variant hover:text-light-on-surface dark:text-dark-on-surface-variant dark:hover:text-dark-on-surface transition-colors duration-state-change ease-state-change">
+                  <span data-design-text-token="label-md" class="font-body text-label-md">Student</span>
+                </button>
+                <button type="button" role="tab" aria-selected="false" data-audience="Parent" class="audience-tab px-gutter-sm py-gutter-xs rounded-full text-light-on-surface-variant hover:text-light-on-surface dark:text-dark-on-surface-variant dark:hover:text-dark-on-surface transition-colors duration-state-change ease-state-change">
+                  <span data-design-text-token="label-md" class="font-body text-label-md">Parent</span>
+                </button>
+              </div>
+            </div>
+            <textarea id="message-draft" rows="6" aria-label="Editable message draft" class="w-full rounded-md bg-light-surface-container-low border border-light-outline-variant p-gutter-md font-body text-body-sm text-light-on-surface dark:bg-dark-surface-container-high dark:border-dark-outline-variant dark:text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-cyan-accent focus:border-cyan-accent resize-y">Hi, Student #5515 has a high chance of falling behind due to low attendance, few study hours, and no tutoring. Our plan is to raise attendance and add tutoring starting this week. Please check in with them during your next session to set a simple weekly routine. Let me know once the first check-in is scheduled.</textarea>
+          </div>
+
+          <!-- 4. Large Approve Plan Button + Note -->
+          <div class="flex flex-col gap-gutter-xs">
+            <button id="approve-plan-btn" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="w-full h-12 rounded-full bg-cyan-accent text-on-cyan-accent font-body text-label-lg hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-accent transition-opacity duration-state-change ease-state-change inline-flex items-center justify-center gap-gutter-sm">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">task_alt</span>
+              <span data-design-text-token="label-lg">Approve plan</span>
+            </button>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant text-center">
+              Model-estimated impact, not a guaranteed outcome.
+            </p>
+          </div>
+        </aside>
+      </section>
+
+      <!-- Below the Table: Approved Plans Section -->
+      <section aria-label="Approved plans" class="rounded-lg bg-light-surface-container-lowest border border-light-outline-variant shadow-sm dark:bg-dark-surface-container dark:border-dark-outline-variant overflow-hidden">
+        <div class="px-gutter-lg py-gutter-md border-b border-light-outline-variant dark:border-dark-outline-variant flex flex-wrap items-center justify-between gap-gutter-md">
+          <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
+            Approved plans
+          </h2>
+          <button id="download-approved-btn" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg h-10 rounded-full bg-light-surface-container-low text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-container-high dark:text-dark-on-surface dark:border-dark-outline-variant hover:border-cyan-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-accent transition-colors duration-state-change ease-state-change shrink-0">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">download</span>
+            <span data-design-text-token="label-lg" class="font-body text-label-lg">Download approved plans (CSV)</span>
+          </button>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-high">
+                <th scope="col" class="px-gutter-lg py-gutter-sm font-body text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  <span data-design-text-token="label-md">Student</span>
+                </th>
+                <th scope="col" class="px-gutter-lg py-gutter-sm font-body text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  <span data-design-text-token="label-md">Plan</span>
+                </th>
+                <th scope="col" class="px-gutter-lg py-gutter-sm font-body text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  <span data-design-text-token="label-md">Audience</span>
+                </th>
+                <th scope="col" class="px-gutter-lg py-gutter-sm font-body text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  <span data-design-text-token="label-md">Approved</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody id="approved-tbody" class="divide-y divide-light-outline-variant dark:divide-dark-outline-variant"></tbody>
+          </table>
+        </div>
+
+        <!-- Empty State -->
+        <div id="approved-empty" class="px-gutter-lg py-gutter-xl flex flex-col items-center justify-center gap-gutter-xs text-center">
+          <span class="material-symbols-outlined text-headline-md text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true">playlist_add_check</span>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            No approved plans yet. Approve a plan to see it here.
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <!-- Confirmation Toast (Bottom-Left) -->
+    <div id="approval-toast" role="status" aria-live="polite" class="fixed bottom-gutter-lg left-gutter-lg z-30 rounded-full bg-light-surface-container-lowest border border-light-outline-variant px-gutter-md py-gutter-sm shadow-lg dark:bg-dark-surface-container-high dark:border-dark-outline-variant inline-flex items-center gap-gutter-sm">
+      <span class="w-2.5 h-2.5 rounded-full bg-risk-low-fill shrink-0" aria-hidden="true"></span>
+      <span id="toast-text" data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">Plan approved for Student #5515</span>
+      <button id="toast-close" type="button" aria-label="Dismiss notification" class="text-light-on-surface-variant hover:text-light-on-surface dark:text-dark-on-surface-variant dark:hover:text-dark-on-surface inline-flex items-center justify-center">
+        <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+      </button>
+    </div>
+
+    <!-- Floating DR.DOOM Assistant Launcher (Closed State, Bottom-Right) -->
+    <aside aria-label="DR.DOOM Assistant" class="fixed bottom-gutter-lg right-gutter-lg z-30 flex flex-col items-end gap-gutter-sm">
+      <div class="rounded-full bg-light-surface-container-lowest border border-light-outline-variant px-gutter-md py-gutter-sm shadow-md dark:bg-dark-surface-container dark:border-dark-outline-variant flex items-center gap-gutter-xs">
+        <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">Who needs help first?</span>
+      </div>
+
+      <button id="dr-doom-button" type="button" aria-expanded="false" aria-label="DR.DOOM — Who needs help first?" title="DR.DOOM" class="relative w-16 h-16 rounded-full bg-light-surface-container-highest border border-light-outline shadow-xl dark:bg-dark-surface-container-highest dark:border-dark-outline inline-flex items-center justify-center hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-accent transition-transform duration-state-change ease-state-change">
+        <svg viewBox="0 0 48 48" class="w-12 h-12" aria-hidden="true">
+          <defs>
+            <linearGradient id="doom-steel" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#94A3B8"></stop>
+              <stop offset="50%" stop-color="#64748B"></stop>
+              <stop offset="100%" stop-color="#475569"></stop>
+            </linearGradient>
+            <filter id="doom-green-glow" x="-100%" y="-100%" width="300%" height="300%">
+              <feGaussianBlur stdDeviation="2.6" result="blur1"></feGaussianBlur>
+              <feGaussianBlur stdDeviation="1.2" result="blur2"></feGaussianBlur>
+              <feMerge>
+                <feMergeNode in="blur1"></feMergeNode>
+                <feMergeNode in="blur2"></feMergeNode>
+                <feMergeNode in="SourceGraphic"></feMergeNode>
+              </feMerge>
+            </filter>
+          </defs>
+          <!-- Antenna stem & glowing green antenna light -->
+          <rect x="22.75" y="7" width="2.5" height="6" rx="1.25" fill="#64748B"></rect>
+          <circle cx="24" cy="5.5" r="5.5" fill="#22C55E" opacity="0.45" filter="url(#doom-green-glow)"></circle>
+          <circle cx="24" cy="5.5" r="3.2" fill="#4ADE80" filter="url(#doom-green-glow)"></circle>
+          <circle cx="23.4" cy="4.9" r="1.2" fill="#DCFCE7"></circle>
+          <!-- Side ear bolts -->
+          <rect x="8.5" y="21" width="3.5" height="9" rx="1.5" fill="#475569"></rect>
+          <rect x="36" y="21" width="3.5" height="9" rx="1.5" fill="#475569"></rect>
+          <!-- Steel robot head -->
+          <rect x="11.5" y="12.5" width="25" height="25" rx="7" fill="url(#doom-steel)" stroke="#334155" stroke-width="1.4"></rect>
+          <!-- Forehead brow plate -->
+          <path d="M14 16.5 C18 14.5, 30 14.5, 34 16.5" fill="none" stroke="#CBD5E1" stroke-width="1.1" stroke-linecap="round" opacity="0.7"></path>
+          <!-- Dark visor -->
+          <rect x="14.5" y="19" width="19" height="9.5" rx="3.5" fill="#0F172A" stroke="#334155" stroke-width="1"></rect>
+          <!-- Glowing green eyes -->
+          <circle cx="19.5" cy="23.75" r="4.2" fill="#22C55E" opacity="0.55" filter="url(#doom-green-glow)"></circle>
+          <circle cx="19.5" cy="23.75" r="2.5" fill="#4ADE80" filter="url(#doom-green-glow)"></circle>
+          <circle cx="19" cy="23.2" r="1" fill="#ECFDF5"></circle>
+          <circle cx="28.5" cy="23.75" r="4.2" fill="#22C55E" opacity="0.55" filter="url(#doom-green-glow)"></circle>
+          <circle cx="28.5" cy="23.75" r="2.5" fill="#4ADE80" filter="url(#doom-green-glow)"></circle>
+          <circle cx="28" cy="23.2" r="1" fill="#ECFDF5"></circle>
+          <!-- Steel mouth grille -->
+          <rect x="17.5" y="31.5" width="13" height="3" rx="1.5" fill="#1E293B"></rect>
+          <line x1="21" y1="31.5" x2="21" y2="34.5" stroke="#64748B" stroke-width="1"></line>
+          <line x1="24" y1="31.5" x2="24" y2="34.5" stroke="#64748B" stroke-width="1"></line>
+          <line x1="27" y1="31.5" x2="27" y2="34.5" stroke="#64748B" stroke-width="1"></line>
+        </svg>
+      </button>
+    </aside>
+  </div>
+
+  <script>
+    (function () {
+      var themeBtn = document.getElementById('theme-toggle');
+      var themeIcon = document.getElementById('theme-icon');
+      var themeLabel = document.getElementById('theme-label');
+
+      function syncThemeUI() {
+        var isDark = document.documentElement.classList.contains('dark');
+        themeIcon.textContent = isDark ? 'light_mode' : 'dark_mode';
+        themeLabel.textContent = isDark ? 'Light mode' : 'Dark mode';
+      }
+
+      if (themeBtn) {
+        syncThemeUI();
+        themeBtn.addEventListener('click', function () {
+          document.documentElement.classList.toggle('dark');
+          syncThemeUI();
+        });
+      }
+
+      var selectedStudent = '5515';
+      var activeAudience = 'Mentor';
+
+      var studentData = {
+        '5515': {
+          now: '>99%',
+          after: '15%',
+          nowPct: 99,
+          afterPct: 15,
+          outcome: 'improve',
+          planSummary: 'Raise attendance, add tutoring',
+          steps: [
+            'Raise attendance with a weekly check-in',
+            'Add tutoring twice a week',
+            'Add study hours in a quiet space'
+          ],
+          drafts: {
+            Mentor: 'Hi, Student #5515 has a high chance of falling behind due to low attendance, few study hours, and no tutoring. Our plan is to raise attendance and add tutoring starting this week. Please check in with them during your next session to set a simple weekly routine. Let me know once the first check-in is scheduled.',
+            Student: 'Hi, we want to help you feel more confident with your coursework this term. Starting this week, we can connect you with tutoring and help you build a steady study schedule. Please stop by the advising office so we can set up a plan that works for you.',
+            Parent: 'Hello, we are reaching out to share a support plan for Student #5515 to help them stay on track this term. We are recommending regular tutoring and a weekly attendance check-in. Please let us know if you would like to join a brief call to review how we can support them together.'
+          }
+        },
+        '1101': {
+          now: '>99%',
+          after: '78%',
+          nowPct: 99,
+          afterPct: 78,
+          outcome: 'intensive',
+          planSummary: 'Motivation check-in, counsellor referral',
+          steps: [
+            'Schedule a motivation check-in this week',
+            'Complete a counsellor referral for one-to-one support',
+            'Invite family into a supportive check-in'
+          ],
+          drafts: {
+            Mentor: 'Hi, Student #1101 needs intensive support due to low attendance, low motivation, and low parental involvement. We are scheduling a motivation check-in and a counsellor referral this week. Please keep an eye out for them and share any observations after your next meeting.',
+            Student: 'Hi, we want to make sure you have strong support right now. We are setting up a one-to-one check-in with an advisor and a counsellor who can help with any challenges outside class. Please let us know a time that works for you this week.',
+            Parent: 'Hello, we would like to partner closely with you to support Student #1101. We are arranging a motivation check-in and a counsellor referral so they have dedicated one-to-one help. Please reply with a good time for a short call this week.'
+          }
+        }
+      };
+
+      var audienceTabs = document.querySelectorAll('.audience-tab');
+      var draftEl = document.getElementById('message-draft');
+      var ACTIVE_AUDIENCE = 'px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container-lowest text-light-on-surface shadow-sm dark:bg-dark-surface-container-highest dark:text-dark-on-surface transition-colors duration-state-change ease-state-change';
+      var INACTIVE_AUDIENCE = 'px-gutter-sm py-gutter-xs rounded-full text-light-on-surface-variant hover:text-light-on-surface dark:text-dark-on-surface-variant dark:hover:text-dark-on-surface transition-colors duration-state-change ease-state-change';
+
+      audienceTabs.forEach(function (tab) {
+        tab.addEventListener('click', function () {
+          activeAudience = tab.getAttribute('data-audience');
+          audienceTabs.forEach(function (t) {
+            var selected = t === tab;
+            t.setAttribute('aria-selected', selected ? 'true' : 'false');
+            t.className = 'audience-tab ' + (selected ? ACTIVE_AUDIENCE : INACTIVE_AUDIENCE);
+          });
+          var data = studentData[selectedStudent] || studentData['5515'];
+          if (draftEl && data.drafts[activeAudience]) {
+            draftEl.value = data.drafts[activeAudience];
+          }
+        });
+      });
+
+      var queueRows = document.querySelectorAll('.queue-row');
+      var planStudentId = document.getElementById('plan-student-id');
+      var gaugeNowText = document.getElementById('gauge-now-text');
+      var gaugeAfterText = document.getElementById('gauge-after-text');
+      var gaugeNowRing = document.getElementById('gauge-now-ring');
+      var gaugeAfterRing = document.getElementById('gauge-after-ring');
+      var planSteps = document.getElementById('plan-steps');
+      var planOutcomeBadge = document.getElementById('plan-outcome-badge');
+
+      queueRows.forEach(function (row) {
+        row.addEventListener('click', function () {
+          selectedStudent = row.getAttribute('data-student');
+          queueRows.forEach(function (r) {
+            var sel = r === row;
+            r.setAttribute('aria-selected', sel ? 'true' : 'false');
+            r.className = sel
+              ? 'queue-row cursor-pointer bg-light-primary-container/30 dark:bg-dark-primary-container/30 hover:bg-light-primary-container/40 dark:hover:bg-dark-primary-container/40 transition-colors duration-state-change ease-state-change'
+              : 'queue-row cursor-pointer hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high transition-colors duration-state-change ease-state-change';
+          });
+
+          var chance = Number(row.getAttribute('data-chance'));
+          var after = Number(row.getAttribute('data-after'));
+          var outcome = row.getAttribute('data-outcome');
+          var data = studentData[selectedStudent];
+
+          if (planStudentId) planStudentId.textContent = 'Student #' + selectedStudent;
+          if (gaugeNowText) gaugeNowText.textContent = chance >= 99 ? '>99%' : chance + '%';
+          if (gaugeAfterText) gaugeAfterText.textContent = after + '%';
+          if (gaugeNowRing) gaugeNowRing.setAttribute('stroke-dashoffset', String(163.36 * (1 - chance / 100)));
+          if (gaugeAfterRing) gaugeAfterRing.setAttribute('stroke-dashoffset', String(163.36 * (1 - after / 100)));
+
+          if (planOutcomeBadge) {
+            if (outcome === 'intensive') {
+              planOutcomeBadge.className = 'inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-risk-high-container text-light-on-risk-high-container dark:bg-dark-risk-high-container dark:text-dark-on-risk-high-container shrink-0';
+              planOutcomeBadge.innerHTML = '<span class="w-2 h-2 rounded-full bg-risk-high-fill" aria-hidden="true"></span><span data-design-text-token="label-md" class="font-body text-label-md">Needs intensive support</span>';
+            } else {
+              planOutcomeBadge.className = 'inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-risk-low-container text-light-on-risk-low-container dark:bg-dark-risk-low-container dark:text-dark-on-risk-low-container shrink-0';
+              planOutcomeBadge.innerHTML = '<span class="w-2 h-2 rounded-full bg-risk-low-fill" aria-hidden="true"></span><span data-design-text-token="label-md" class="font-body text-label-md">Likely to improve</span>';
+            }
+          }
+
+          if (data && planSteps) {
+            planSteps.innerHTML = data.steps.map(function (s) {
+              return '<li class="flex items-start gap-gutter-sm"><span class="material-symbols-outlined text-title-md text-cyan-accent shrink-0" aria-hidden="true">check_circle</span><span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">' + s + '</span></li>';
+            }).join('');
+          }
+          if (data && draftEl && data.drafts[activeAudience]) {
+            draftEl.value = data.drafts[activeAudience];
+          }
+        });
+      });
+
+      var approveBtn = document.getElementById('approve-plan-btn');
+      var approvedTbody = document.getElementById('approved-tbody');
+      var approvedEmpty = document.getElementById('approved-empty');
+      var toast = document.getElementById('approval-toast');
+      var toastText = document.getElementById('toast-text');
+      var toastClose = document.getElementById('toast-close');
+
+      if (toastClose && toast) {
+        toastClose.addEventListener('click', function () {
+          toast.hidden = true;
+        });
+      }
+
+      if (approveBtn && approvedTbody) {
+        approveBtn.addEventListener('click', function () {
+          var row = document.querySelector('.queue-row[data-student="' + selectedStudent + '"]');
+          var planCell = row ? row.querySelectorAll('td')[5].textContent.trim() : 'Raise attendance, add tutoring';
+          var tr = document.createElement('tr');
+          tr.innerHTML =
+            '<td class="px-gutter-lg py-gutter-sm whitespace-nowrap"><span data-design-text-token="body-md" class="font-mono text-body-md text-light-on-surface dark:text-dark-on-surface">Student #' + selectedStudent + '</span></td>' +
+            '<td class="px-gutter-lg py-gutter-sm"><span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">' + planCell + '</span></td>' +
+            '<td class="px-gutter-lg py-gutter-sm whitespace-nowrap"><span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">' + activeAudience + '</span></td>' +
+            '<td class="px-gutter-lg py-gutter-sm whitespace-nowrap"><span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Just now</span></td>';
+          approvedTbody.appendChild(tr);
+          if (approvedEmpty) approvedEmpty.hidden = true;
+          if (toastText) toastText.textContent = 'Plan approved for Student #' + selectedStudent;
+          if (toast) toast.hidden = false;
+        });
+      }
+    })();
+  </script>
+
+
+</body></html>

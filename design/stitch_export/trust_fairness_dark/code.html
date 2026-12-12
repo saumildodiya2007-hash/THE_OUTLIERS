@@ -1,0 +1,493 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Trust &amp; Fairness (Dark) — Student Support Radar</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'cyan-accent': '#06B6D4',
+        'on-cyan-accent': '#001F26',
+        'risk-high-fill': '#EF4444',
+        'risk-medium-fill': '#F59E0B',
+        'risk-low-fill': '#22C55E',
+        'light-primary': '#206777',
+        'light-on-primary': '#EFFBFF',
+        'light-primary-container': '#9DDEF1',
+        'light-on-primary-container': '#00515F',
+        'light-secondary': '#4C6369',
+        'light-on-secondary': '#EFFBFF',
+        'light-secondary-container': '#CEE7EF',
+        'light-on-secondary-container': '#3E555C',
+        'light-surface': '#F6FAFB',
+        'light-surface-dim': '#D2DCDF',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#EFF4F7',
+        'light-surface-container': '#E8EFF2',
+        'light-surface-container-high': '#E1E9EC',
+        'light-surface-container-highest': '#DAE4E8',
+        'light-on-surface': '#2B3437',
+        'light-on-surface-variant': '#576164',
+        'light-outline': '#737C80',
+        'light-outline-variant': '#CBD5D9',
+        'light-risk-high': '#B91A24',
+        'light-on-risk-high': '#FFFFFF',
+        'light-risk-high-container': '#FFDAD7',
+        'light-on-risk-high-container': '#410004',
+        'light-risk-medium': '#855300',
+        'light-on-risk-medium': '#FFFFFF',
+        'light-risk-medium-container': '#FFDDB8',
+        'light-on-risk-medium-container': '#2A1700',
+        'light-risk-low': '#006E2F',
+        'light-on-risk-low': '#FFFFFF',
+        'light-risk-low-container': '#D3F9DC',
+        'light-on-risk-low-container': '#002109',
+        'light-error': '#A83836',
+        'light-on-error': '#FFF7F6',
+        'light-error-container': '#FFDAD7',
+        'light-on-error-container': '#6E0A12',
+        'dark-primary': '#9ECEDC',
+        'dark-on-primary': '#114652',
+        'dark-primary-container': '#285965',
+        'dark-on-primary-container': '#BAEBF9',
+        'dark-secondary': '#B2CBD2',
+        'dark-on-secondary': '#2D444A',
+        'dark-secondary-container': '#283F45',
+        'dark-on-secondary-container': '#ABC3CB',
+        'dark-surface': '#0A0F10',
+        'dark-surface-dim': '#0A0F10',
+        'dark-surface-bright': '#242E30',
+        'dark-surface-container-lowest': '#070B0C',
+        'dark-surface-container-low': '#0E1416',
+        'dark-surface-container': '#141B1D',
+        'dark-surface-container-high': '#192123',
+        'dark-surface-container-highest': '#1E272A',
+        'dark-on-surface': '#DDE7EB',
+        'dark-on-surface-variant': '#A3ADB0',
+        'dark-outline': '#6D777A',
+        'dark-outline-variant': '#2C3538',
+        'dark-risk-high': '#FFB3AD',
+        'dark-on-risk-high': '#68000A',
+        'dark-risk-high-container': '#5C1418',
+        'dark-on-risk-high-container': '#FFDAD7',
+        'dark-risk-medium': '#FFB95F',
+        'dark-on-risk-medium': '#472A00',
+        'dark-risk-medium-container': '#4E3000',
+        'dark-on-risk-medium-container': '#FFDDB8',
+        'dark-risk-low': '#4AE176',
+        'dark-on-risk-low': '#003915',
+        'dark-risk-low-container': '#0B4220',
+        'dark-on-risk-low-container': '#C5FFC9',
+        'dark-error': '#FA746F',
+        'dark-on-error': '#490006',
+        'dark-error-container': '#871F21',
+        'dark-on-error-container': '#FF9993',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '32px',
+      },
+      fontFamily: {
+        'display': ['"Red Hat Text"', 'sans-serif'],
+        'headline': ['"Red Hat Text"', 'sans-serif'],
+        'title': ['"Radio Canada Big"', 'sans-serif'],
+        'body': ['"Radio Canada Big"', 'sans-serif'],
+        'label': ['"Radio Canada Big"', 'sans-serif'],
+        'mono': ['"Fira Code"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'headline-sm': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.25px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '220ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@500&amp;family=Radio+Canada+Big:wght@400;500;600;700&amp;family=Red+Hat+Text:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    details summary::-webkit-details-marker { display: none; }
+    details[open] .glossary-chevron { transform: rotate(180deg); }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface dark:bg-dark-surface dark:text-dark-on-surface font-body antialiased transition-colors duration-state-change ease-state-change">
+  <div class="min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Top Navigation Bar -->
+    <header class="sticky top-0 z-20 bg-light-surface-container-lowest border-b border-light-outline-variant dark:bg-dark-surface-container-low dark:border-dark-outline-variant">
+      <div class="max-w-7xl mx-auto px-gutter-xl h-20 flex items-center justify-between gap-gutter-lg">
+        <!-- Brand -->
+        <div class="flex items-center gap-gutter-sm shrink-0">
+          <div class="w-10 h-10 rounded-full bg-cyan-accent text-on-cyan-accent flex items-center justify-center">
+            <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">radar</span>
+          </div>
+          <span data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface">Student Support Radar</span>
+        </div>
+
+        <!-- Primary Navigation -->
+        <nav aria-label="Main navigation" class="hidden md:flex items-center gap-gutter-xs">
+          <a href="../overview-dark/OverviewDark.html" class="px-gutter-md py-gutter-sm rounded-full text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low dark:text-dark-on-surface-variant dark:hover:text-dark-on-surface dark:hover:bg-dark-surface-container transition-colors duration-state-change ease-state-change">
+            <span data-design-text-token="label-lg" class="font-body text-label-lg">Overview</span>
+          </a>
+          <a href="../students-dark/StudentsDark.html" class="px-gutter-md py-gutter-sm rounded-full text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low dark:text-dark-on-surface-variant dark:hover:text-dark-on-surface dark:hover:bg-dark-surface-container transition-colors duration-state-change ease-state-change">
+            <span data-design-text-token="label-lg" class="font-body text-label-lg">Students</span>
+          </a>
+          <a href="../action-queue-dark/ActionQueueDark.html" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-full text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low dark:text-dark-on-surface-variant dark:hover:text-dark-on-surface dark:hover:bg-dark-surface-container transition-colors duration-state-change ease-state-change">
+            <span data-design-text-token="label-lg" class="font-body text-label-lg">Action Queue</span>
+            <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" class="inline-flex items-center justify-center px-gutter-sm py-gutter-xs rounded-full bg-light-primary-container text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-on-primary-container">
+              <span data-design-text-token="label-md" class="font-body text-label-md tabular-nums">2,040</span>
+            </span>
+          </a>
+          <a href="../ask-assistant-dark/AskAssistantDark.html" class="px-gutter-md py-gutter-sm rounded-full text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low dark:text-dark-on-surface-variant dark:hover:text-dark-on-surface dark:hover:bg-dark-surface-container transition-colors duration-state-change ease-state-change">
+            <span data-design-text-token="label-lg" class="font-body text-label-lg">Ask Assistant</span>
+          </a>
+          <a href="#trust-fairness" aria-current="page" class="px-gutter-md py-gutter-sm rounded-full bg-light-primary-container text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-on-primary-container transition-colors duration-state-change ease-state-change">
+            <span data-design-text-token="label-lg" class="font-body text-label-lg">Trust &amp; Fairness</span>
+          </a>
+        </nav>
+
+        <!-- Theme Toggle on the Right -->
+        <div class="flex items-center gap-gutter-sm shrink-0">
+          <button id="theme-toggle" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Toggle light or dark theme" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-md h-10 rounded-full bg-light-surface-container-low text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-container-high dark:text-dark-on-surface dark:border-dark-outline-variant hover:border-cyan-accent dark:hover:border-cyan-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-accent transition-colors duration-state-change ease-state-change">
+            <span id="theme-icon" class="material-symbols-outlined text-title-md" aria-hidden="true">light_mode</span>
+            <span id="theme-label" data-design-text-token="label-md" class="font-body text-label-md">Light mode</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-gutter-xl pt-section pb-32 flex flex-col gap-section">
+
+      <!-- Page Intro -->
+      <section class="flex flex-col gap-gutter-xs">
+        <h1 data-design-text-token="display-lg" class="font-display text-display-lg-mobile md:text-display-lg text-light-on-surface dark:text-dark-on-surface text-balance">
+          Can you trust these results?
+        </h1>
+        <p data-design-text-token="body-lg" class="font-body text-body-lg text-light-on-surface-variant dark:text-dark-on-surface-variant text-pretty max-w-prose">
+          Here is how accurate the tool is, whether it treats students fairly, and what it cannot do.
+        </p>
+        <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant text-pretty max-w-prose">
+          Risk is based on exam scores, an early warning sign of dropout.
+        </p>
+      </section>
+
+      <!-- Three Large Cards in a Row -->
+      <section aria-label="Accuracy, fairness, and limits" class="grid grid-cols-1 lg:grid-cols-3 gap-gutter-lg items-stretch">
+
+        <!-- Card 1: How accurate is it? -->
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full rounded-lg bg-light-surface-container-lowest border border-light-outline-variant p-gutter-xl shadow-sm dark:bg-dark-surface-container dark:border-dark-outline-variant flex flex-col justify-between gap-gutter-lg">
+          <div class="flex flex-col gap-gutter-md">
+            <div class="flex items-center gap-gutter-sm">
+              <div class="w-10 h-10 rounded-full bg-light-primary-container text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-on-primary-container flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">verified</span>
+              </div>
+              <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
+                How accurate is it?
+              </h2>
+            </div>
+
+            <p data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface text-pretty">
+              It catches about 97 of every 100 students who fall behind.
+            </p>
+
+            <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              When it flags a student, it is right about 98 times out of 100.
+            </p>
+
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              Checked on 1,322 students the tool had never seen.
+            </p>
+          </div>
+
+          <!-- Comparison strip -->
+          <div class="rounded-md bg-light-surface-container-low border border-light-outline-variant p-gutter-md dark:bg-dark-surface-container-high dark:border-dark-outline-variant">
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              A simple rule (attendance below 75%) catches 81 of 100 but is right only 49 times out of 100.
+            </p>
+          </div>
+        </article>
+
+        <!-- Card 2: Is it fair? -->
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full rounded-lg bg-light-surface-container-lowest border border-light-outline-variant p-gutter-xl shadow-sm dark:bg-dark-surface-container dark:border-dark-outline-variant flex flex-col justify-between gap-gutter-lg">
+          <div class="flex flex-col gap-gutter-md">
+            <div class="flex items-center gap-gutter-sm">
+              <div class="w-10 h-10 rounded-full bg-light-primary-container text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-on-primary-container flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">balance</span>
+              </div>
+              <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
+                Is it fair?
+              </h2>
+            </div>
+
+            <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">
+              Boys and girls who are at risk are caught at almost the same rate (96% each).
+            </p>
+
+            <!-- Paired Bar Chart -->
+            <div class="rounded-md bg-light-surface-container-low border border-light-outline-variant p-gutter-md dark:bg-dark-surface-container-high dark:border-dark-outline-variant flex flex-col gap-gutter-md">
+              <!-- Gender -->
+              <div class="flex flex-col gap-gutter-xs">
+                <span data-design-text-token="label-md" class="font-body text-label-md text-light-on-surface dark:text-dark-on-surface">Gender</span>
+                <div class="flex items-center gap-gutter-sm">
+                  <span data-design-text-token="body-sm" class="w-16 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0">Female</span>
+                  <div class="flex-1 h-2.5 rounded-full bg-light-outline-variant/40 dark:bg-dark-outline-variant/40 overflow-hidden">
+                    <div class="h-full rounded-full bg-cyan-accent" style="width: 95.9%;"></div>
+                  </div>
+                  <span data-design-text-token="label-md" class="w-12 text-right font-body text-label-md text-light-on-surface dark:text-dark-on-surface tabular-nums">95.9%</span>
+                </div>
+                <div class="flex items-center gap-gutter-sm">
+                  <span data-design-text-token="body-sm" class="w-16 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0">Male</span>
+                  <div class="flex-1 h-2.5 rounded-full bg-light-outline-variant/40 dark:bg-dark-outline-variant/40 overflow-hidden">
+                    <div class="h-full rounded-full bg-light-primary dark:bg-dark-primary opacity-80" style="width: 96.0%;"></div>
+                  </div>
+                  <span data-design-text-token="label-md" class="w-12 text-right font-body text-label-md text-light-on-surface dark:text-dark-on-surface tabular-nums">96.0%</span>
+                </div>
+              </div>
+
+              <!-- School type -->
+              <div class="flex flex-col gap-gutter-xs">
+                <span data-design-text-token="label-md" class="font-body text-label-md text-light-on-surface dark:text-dark-on-surface">School type</span>
+                <div class="flex items-center gap-gutter-sm">
+                  <span data-design-text-token="body-sm" class="w-16 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0">Private</span>
+                  <div class="flex-1 h-2.5 rounded-full bg-light-outline-variant/40 dark:bg-dark-outline-variant/40 overflow-hidden">
+                    <div class="h-full rounded-full bg-cyan-accent" style="width: 96.2%;"></div>
+                  </div>
+                  <span data-design-text-token="label-md" class="w-12 text-right font-body text-label-md text-light-on-surface dark:text-dark-on-surface tabular-nums">96.2%</span>
+                </div>
+                <div class="flex items-center gap-gutter-sm">
+                  <span data-design-text-token="body-sm" class="w-16 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0">Public</span>
+                  <div class="flex-1 h-2.5 rounded-full bg-light-outline-variant/40 dark:bg-dark-outline-variant/40 overflow-hidden">
+                    <div class="h-full rounded-full bg-light-primary dark:bg-dark-primary opacity-80" style="width: 95.8%;"></div>
+                  </div>
+                  <span data-design-text-token="label-md" class="w-12 text-right font-body text-label-md text-light-on-surface dark:text-dark-on-surface tabular-nums">95.8%</span>
+                </div>
+              </div>
+
+              <!-- Learning disability -->
+              <div class="flex flex-col gap-gutter-xs">
+                <span data-design-text-token="label-md" class="font-body text-label-md text-light-on-surface dark:text-dark-on-surface">Learning disability</span>
+                <div class="flex items-center gap-gutter-sm">
+                  <span data-design-text-token="body-sm" class="w-16 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0">No</span>
+                  <div class="flex-1 h-2.5 rounded-full bg-light-outline-variant/40 dark:bg-dark-outline-variant/40 overflow-hidden">
+                    <div class="h-full rounded-full bg-cyan-accent" style="width: 95.7%;"></div>
+                  </div>
+                  <span data-design-text-token="label-md" class="w-12 text-right font-body text-label-md text-light-on-surface dark:text-dark-on-surface tabular-nums">95.7%</span>
+                </div>
+                <div class="flex items-center gap-gutter-sm">
+                  <span data-design-text-token="body-sm" class="w-16 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0">Yes</span>
+                  <div class="flex-1 h-2.5 rounded-full bg-light-outline-variant/40 dark:bg-dark-outline-variant/40 overflow-hidden">
+                    <div class="h-full rounded-full bg-light-primary dark:bg-dark-primary opacity-80" style="width: 97.4%;"></div>
+                  </div>
+                  <span data-design-text-token="label-md" class="w-12 text-right font-body text-label-md text-light-on-surface dark:text-dark-on-surface tabular-nums">97.4%</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            Gender, family income, school type, distance from home and parental education never drive recommendations. A learning disability only triggers special-education support.
+          </p>
+        </article>
+
+        <!-- Card 3: What it cannot do -->
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full rounded-lg bg-light-surface-container-lowest border border-light-outline-variant p-gutter-xl shadow-sm dark:bg-dark-surface-container dark:border-dark-outline-variant flex flex-col gap-gutter-lg">
+          <div class="flex items-center gap-gutter-sm">
+            <div class="w-10 h-10 rounded-full bg-light-primary-container text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-on-primary-container flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">info</span>
+            </div>
+            <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
+              What it cannot do
+            </h2>
+          </div>
+
+          <ul class="flex flex-col gap-gutter-md">
+            <li class="flex items-start gap-gutter-sm">
+              <span class="material-symbols-outlined text-title-md text-cyan-accent shrink-0 mt-0.5" aria-hidden="true">warning</span>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">
+                It does not know who will actually drop out. It uses exam scores as an early warning sign.
+              </p>
+            </li>
+            <li class="flex items-start gap-gutter-sm">
+              <span class="material-symbols-outlined text-title-md text-cyan-accent shrink-0 mt-0.5" aria-hidden="true">science</span>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">
+                The data we tested on is cleaner than real schools, so results may be lower in practice.
+              </p>
+            </li>
+            <li class="flex items-start gap-gutter-sm">
+              <span class="material-symbols-outlined text-title-md text-cyan-accent shrink-0 mt-0.5" aria-hidden="true">how_to_reg</span>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface text-balance">
+                It suggests actions. A person approves every one.
+              </p>
+            </li>
+          </ul>
+        </article>
+      </section>
+
+      <!-- Plain-English Glossary -->
+      <section aria-label="Plain-English glossary" class="flex flex-col gap-gutter-md">
+        <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
+          Plain-English glossary
+        </h2>
+
+        <div class="flex flex-col gap-gutter-sm">
+          <details class="rounded-lg bg-light-surface-container-lowest border border-light-outline-variant dark:bg-dark-surface-container dark:border-dark-outline-variant overflow-hidden" open>
+            <summary class="px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-md cursor-pointer list-none hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high transition-colors duration-state-change ease-state-change">
+              <span data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface">Chance of falling behind</span>
+              <span class="material-symbols-outlined text-title-md text-light-on-surface-variant dark:text-dark-on-surface-variant glossary-chevron transition-transform duration-state-change ease-state-change" aria-hidden="true">expand_more</span>
+            </summary>
+            <div class="px-gutter-lg pb-gutter-md pt-gutter-xs border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60">
+              <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                An estimate of how likely a student is to struggle on upcoming exams based on their attendance, study habits, and support access.
+              </p>
+            </div>
+          </details>
+
+          <details class="rounded-lg bg-light-surface-container-lowest border border-light-outline-variant dark:bg-dark-surface-container dark:border-dark-outline-variant overflow-hidden">
+            <summary class="px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-md cursor-pointer list-none hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high transition-colors duration-state-change ease-state-change">
+              <span data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface">Quick win</span>
+              <span class="material-symbols-outlined text-title-md text-light-on-surface-variant dark:text-dark-on-surface-variant glossary-chevron transition-transform duration-state-change ease-state-change" aria-hidden="true">expand_more</span>
+            </summary>
+            <div class="px-gutter-lg pb-gutter-md pt-gutter-xs border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60">
+              <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                A student whose risk is expected to drop sharply with a few practical changes, such as raising attendance, adding study hours, or starting tutoring.
+              </p>
+            </div>
+          </details>
+
+          <details class="rounded-lg bg-light-surface-container-lowest border border-light-outline-variant dark:bg-dark-surface-container dark:border-dark-outline-variant overflow-hidden">
+            <summary class="px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-md cursor-pointer list-none hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high transition-colors duration-state-change ease-state-change">
+              <span data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface">Needs intensive support</span>
+              <span class="material-symbols-outlined text-title-md text-light-on-surface-variant dark:text-dark-on-surface-variant glossary-chevron transition-transform duration-state-change ease-state-change" aria-hidden="true">expand_more</span>
+            </summary>
+            <div class="px-gutter-lg pb-gutter-md pt-gutter-xs border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60">
+              <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                A student who is unlikely to improve from small habit changes alone and should be paired with one-to-one help or a counsellor referral.
+              </p>
+            </div>
+          </details>
+        </div>
+      </section>
+    </main>
+
+    <!-- Floating DR.DOOM Assistant Launcher (Closed State, Bottom-Right) -->
+    <aside aria-label="DR.DOOM Assistant" class="fixed bottom-gutter-lg right-gutter-lg z-30 flex flex-col items-end gap-gutter-sm">
+      <div class="rounded-full bg-light-surface-container-lowest border border-light-outline-variant px-gutter-md py-gutter-sm shadow-md dark:bg-dark-surface-container dark:border-dark-outline-variant flex items-center gap-gutter-xs">
+        <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">Who needs help first?</span>
+      </div>
+
+      <button id="dr-doom-button" type="button" aria-expanded="false" aria-label="DR.DOOM — Who needs help first?" title="DR.DOOM" class="relative w-16 h-16 rounded-full bg-light-surface-container-highest border border-light-outline shadow-xl dark:bg-dark-surface-container-highest dark:border-dark-outline inline-flex items-center justify-center hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-accent transition-transform duration-state-change ease-state-change">
+        <svg viewBox="0 0 48 48" class="w-12 h-12" aria-hidden="true">
+          <defs>
+            <linearGradient id="doom-steel" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#94A3B8"></stop>
+              <stop offset="50%" stop-color="#64748B"></stop>
+              <stop offset="100%" stop-color="#475569"></stop>
+            </linearGradient>
+            <filter id="doom-green-glow" x="-50%" y="-50%" width="200%" height="200%">
+              <feGaussianBlur stdDeviation="1.6" result="blur"></feGaussianBlur>
+              <feMerge>
+                <feMergeNode in="blur"></feMergeNode>
+                <feMergeNode in="SourceGraphic"></feMergeNode>
+              </feMerge>
+            </filter>
+          </defs>
+          <!-- Antenna stem & glowing green antenna light -->
+          <rect x="22.75" y="7" width="2.5" height="6" rx="1.25" fill="#64748B"></rect>
+          <circle cx="24" cy="5.5" r="4.5" fill="#22C55E" opacity="0.28"></circle>
+          <circle cx="24" cy="5.5" r="2.6" fill="#22C55E" filter="url(#doom-green-glow)"></circle>
+          <circle cx="23.4" cy="4.9" r="0.9" fill="#BBF7D0"></circle>
+          <!-- Side ear bolts -->
+          <rect x="8.5" y="21" width="3.5" height="9" rx="1.5" fill="#475569"></rect>
+          <rect x="36" y="21" width="3.5" height="9" rx="1.5" fill="#475569"></rect>
+          <!-- Steel robot head -->
+          <rect x="11.5" y="12.5" width="25" height="25" rx="7" fill="url(#doom-steel)" stroke="#334155" stroke-width="1.4"></rect>
+          <!-- Forehead brow plate -->
+          <path d="M14 16.5 C18 14.5, 30 14.5, 34 16.5" fill="none" stroke="#CBD5E1" stroke-width="1.1" stroke-linecap="round" opacity="0.7"></path>
+          <!-- Dark visor -->
+          <rect x="14.5" y="19" width="19" height="9.5" rx="3.5" fill="#0F172A" stroke="#334155" stroke-width="1"></rect>
+          <!-- Glowing green eyes -->
+          <circle cx="19.5" cy="23.75" r="3.4" fill="#22C55E" opacity="0.3"></circle>
+          <circle cx="19.5" cy="23.75" r="2.2" fill="#22C55E" filter="url(#doom-green-glow)"></circle>
+          <circle cx="19" cy="23.2" r="0.75" fill="#DCFCE7"></circle>
+          <circle cx="28.5" cy="23.75" r="3.4" fill="#22C55E" opacity="0.3"></circle>
+          <circle cx="28.5" cy="23.75" r="2.2" fill="#22C55E" filter="url(#doom-green-glow)"></circle>
+          <circle cx="28" cy="23.2" r="0.75" fill="#DCFCE7"></circle>
+          <!-- Steel mouth grille -->
+          <rect x="17.5" y="31.5" width="13" height="3" rx="1.5" fill="#1E293B"></rect>
+          <line x1="21" y1="31.5" x2="21" y2="34.5" stroke="#64748B" stroke-width="1"></line>
+          <line x1="24" y1="31.5" x2="24" y2="34.5" stroke="#64748B" stroke-width="1"></line>
+          <line x1="27" y1="31.5" x2="27" y2="34.5" stroke="#64748B" stroke-width="1"></line>
+        </svg>
+      </button>
+    </aside>
+  </div>
+
+  <script>
+    (function () {
+      var themeBtn = document.getElementById('theme-toggle');
+      var themeIcon = document.getElementById('theme-icon');
+      var themeLabel = document.getElementById('theme-label');
+
+      function syncThemeUI() {
+        var isDark = document.documentElement.classList.contains('dark');
+        themeIcon.textContent = isDark ? 'light_mode' : 'dark_mode';
+        themeLabel.textContent = isDark ? 'Light mode' : 'Dark mode';
+      }
+
+      if (themeBtn) {
+        syncThemeUI();
+        themeBtn.addEventListener('click', function () {
+          document.documentElement.classList.toggle('dark');
+          syncThemeUI();
+        });
+      }
+    })();
+  </script>
+
+
+</body></html>
