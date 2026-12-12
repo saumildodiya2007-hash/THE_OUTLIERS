@@ -563,76 +563,96 @@ def inject_custom_css() -> None:
         @media (prefers-reduced-motion: reduce) {{
             .ask-dot {{ animation: none !important; }}
         }}
-        .doom-fab-dock-anchor {{
+        .doom-robot-anchor, .doom-nav-anchor {{
             display: none !important;
         }}
-        [data-testid="stVerticalBlock"]:has(.doom-fab-dock-anchor):not(:has([data-testid="stVerticalBlock"] .doom-fab-dock-anchor)) {{
+        [data-testid="stElementContainer"]:has(.doom-robot-anchor),
+        [data-testid="stElementContainer"]:has(.doom-nav-anchor) {{
+            position: absolute !important;
+            width: 0 !important;
+            height: 0 !important;
+            overflow: hidden !important;
+            margin: 0 !important;
+            padding: 0 !important;
+        }}
+        [data-testid="stVerticalBlock"]:has(.doom-robot-anchor):not(:has([data-testid="stVerticalBlock"] .doom-robot-anchor)) {{
             position: fixed !important;
             right: 20px !important;
             bottom: 18px !important;
             width: 270px !important;
             height: 86px !important;
-            z-index: 999 !important;
+            z-index: 99990 !important;
             pointer-events: none !important;
             gap: 0 !important;
-            display: block !important;
+            margin: 0 !important;
+            padding: 0 !important;
         }}
-        [data-testid="stVerticalBlock"]:has(.doom-fab-dock-anchor):not(:has([data-testid="stVerticalBlock"] .doom-fab-dock-anchor)) iframe {{
-            position: absolute !important;
-            right: 0 !important;
-            bottom: 0 !important;
-            width: 270px !important;
-            height: 86px !important;
-            border: none !important;
-            background: transparent !important;
+        [data-testid="stVerticalBlock"]:has(.doom-robot-anchor):not(:has([data-testid="stVerticalBlock"] .doom-robot-anchor)) * {{
             pointer-events: none !important;
         }}
-        [data-testid="stVerticalBlock"]:has(.doom-fab-dock-anchor):not(:has([data-testid="stVerticalBlock"] .doom-fab-dock-anchor)) div.stButton {{
-            position: absolute !important;
-            right: 0 !important;
-            bottom: 4px !important;
+        [data-testid="stVerticalBlock"]:has(.doom-nav-anchor):not(:has([data-testid="stVerticalBlock"] .doom-nav-anchor)) {{
+            position: fixed !important;
+            right: 20px !important;
+            bottom: 22px !important;
             width: 270px !important;
             height: 78px !important;
+            z-index: 99999 !important;
             pointer-events: auto !important;
+            gap: 0 !important;
             margin: 0 !important;
-        }}
-        @media (max-width: 640px) {{
-            [data-testid="stVerticalBlock"]:has(.doom-fab-dock-anchor):not(:has([data-testid="stVerticalBlock"] .doom-fab-dock-anchor)) {{
-                width: 68px !important;
-            }}
-            [data-testid="stVerticalBlock"]:has(.doom-fab-dock-anchor):not(:has([data-testid="stVerticalBlock"] .doom-fab-dock-anchor)) iframe {{
-                width: 68px !important;
-            }}
-            [data-testid="stVerticalBlock"]:has(.doom-fab-dock-anchor):not(:has([data-testid="stVerticalBlock"] .doom-fab-dock-anchor)) div.stButton {{
-                width: 68px !important;
-                height: 68px !important;
-            }}
-        }}
-        [data-testid="stVerticalBlock"]:has(.doom-fab-dock-anchor):not(:has([data-testid="stVerticalBlock"] .doom-fab-dock-anchor)) div.stButton > button {{
-            width: 100% !important;
-            height: 100% !important;
-            min-height: 68px !important;
             padding: 0 !important;
+        }}
+        [data-testid="stVerticalBlock"]:has(.doom-nav-anchor):not(:has([data-testid="stVerticalBlock"] .doom-nav-anchor)) [data-testid="stElementContainer"]:not(:has(.doom-nav-anchor)),
+        [data-testid="stVerticalBlock"]:has(.doom-nav-anchor):not(:has([data-testid="stVerticalBlock"] .doom-nav-anchor)) [data-testid="stPageLink"] {{
+            width: 100% !important;
+            height: 78px !important;
+            margin: 0 !important;
+            padding: 0 !important;
+        }}
+        [data-testid="stVerticalBlock"]:has(.doom-nav-anchor):not(:has([data-testid="stVerticalBlock"] .doom-nav-anchor)) [data-testid="stPageLink-NavLink"],
+        [data-testid="stVerticalBlock"]:has(.doom-nav-anchor):not(:has([data-testid="stVerticalBlock"] .doom-nav-anchor)) a {{
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            width: 100% !important;
+            height: 78px !important;
+            min-height: 78px !important;
+            padding: 0 !important;
+            margin: 0 !important;
             border-radius: 9999px !important;
             background: transparent !important;
             border: 2px solid transparent !important;
             box-shadow: none !important;
             color: transparent !important;
             font-size: 0 !important;
+            text-decoration: none !important;
             cursor: pointer !important;
         }}
-        [data-testid="stVerticalBlock"]:has(.doom-fab-dock-anchor):not(:has([data-testid="stVerticalBlock"] .doom-fab-dock-anchor)) div.stButton > button * {{
+        [data-testid="stVerticalBlock"]:has(.doom-nav-anchor):not(:has([data-testid="stVerticalBlock"] .doom-nav-anchor)) [data-testid="stPageLink-NavLink"] *,
+        [data-testid="stVerticalBlock"]:has(.doom-nav-anchor):not(:has([data-testid="stVerticalBlock"] .doom-nav-anchor)) a * {{
             color: transparent !important;
             font-size: 0 !important;
         }}
-        [data-testid="stVerticalBlock"]:has(.doom-fab-dock-anchor):not(:has([data-testid="stVerticalBlock"] .doom-fab-dock-anchor)) div.stButton > button:hover {{
+        [data-testid="stVerticalBlock"]:has(.doom-nav-anchor):not(:has([data-testid="stVerticalBlock"] .doom-nav-anchor)) a:hover {{
             border-color: var(--cyan-accent) !important;
             background: rgba(6, 182, 212, 0.08) !important;
         }}
-        [data-testid="stVerticalBlock"]:has(.doom-fab-dock-anchor):not(:has([data-testid="stVerticalBlock"] .doom-fab-dock-anchor)) div.stButton > button:focus-visible {{
+        [data-testid="stVerticalBlock"]:has(.doom-nav-anchor):not(:has([data-testid="stVerticalBlock"] .doom-nav-anchor)) a:focus-visible {{
             outline: 3px solid var(--cyan-accent) !important;
             outline-offset: 3px !important;
             border-color: var(--cyan-accent) !important;
+        }}
+        @media (max-width: 640px) {{
+            [data-testid="stVerticalBlock"]:has(.doom-robot-anchor):not(:has([data-testid="stVerticalBlock"] .doom-robot-anchor)),
+            [data-testid="stVerticalBlock"]:has(.doom-nav-anchor):not(:has([data-testid="stVerticalBlock"] .doom-nav-anchor)) {{
+                width: 68px !important;
+                height: 68px !important;
+            }}
+            [data-testid="stVerticalBlock"]:has(.doom-nav-anchor):not(:has([data-testid="stVerticalBlock"] .doom-nav-anchor)) [data-testid="stPageLink-NavLink"],
+            [data-testid="stVerticalBlock"]:has(.doom-nav-anchor):not(:has([data-testid="stVerticalBlock"] .doom-nav-anchor)) a {{
+                height: 68px !important;
+                min-height: 68px !important;
+            }}
         }}
         .tf-cards-anchor {{
             display: none !important;
@@ -3034,12 +3054,10 @@ def _render_dr_doom_fab(is_dark: bool) -> None:
               window.parent.document.addEventListener('pointermove', function(e) {{
                 look(e.clientX, e.clientY, window.parent.innerWidth || 1200, window.parent.innerHeight || 800);
               }});
-              if (window.frameElement) {{
-                var dockBlock = window.frameElement.closest('[data-testid="stVerticalBlock"]');
-                var overlayBtn = dockBlock ? dockBlock.querySelector('div.stButton > button') : null;
-                if (overlayBtn) {{
-                  overlayBtn.setAttribute('aria-label', 'Open DR.DOOM assistant');
-                }}
+              var navBlock = window.parent.document.querySelector('[data-testid="stVerticalBlock"]:has(.doom-nav-anchor):not(:has([data-testid="stVerticalBlock"] .doom-nav-anchor))');
+              var navLink = navBlock ? navBlock.querySelector('[data-testid="stPageLink-NavLink"], a') : null;
+              if (navLink) {{
+                navLink.setAttribute('aria-label', 'Open DR.DOOM assistant');
               }}
             }}
           }} catch (e) {{}}
@@ -3062,13 +3080,15 @@ def _render_dr_doom_fab(is_dark: bool) -> None:
 
 
 def render_floating_doom() -> None:
-    """Render the bottom-right floating DR.DOOM button and speech pill navigating to Ask Assistant."""
+    """Render the bottom-right floating DR.DOOM visual + transparent st.page_link to Ask Assistant."""
     is_dark = _active_theme_name() == "dark"
     with st.container():
-        st.markdown('<span class="doom-fab-dock-anchor"></span>', unsafe_allow_html=True)
+        st.markdown('<span class="doom-robot-anchor"></span>', unsafe_allow_html=True)
         _render_dr_doom_fab(is_dark)
-        if st.button("Open DR.DOOM assistant", key="doom_fab_trigger"):
-            st.switch_page(PAGE_ASSISTANT)
+
+    with st.container():
+        st.markdown('<span class="doom-nav-anchor"></span>', unsafe_allow_html=True)
+        st.page_link(PAGE_ASSISTANT, label="Open DR.DOOM assistant", icon="", width="stretch")
 
 
 def page_ask_assistant() -> None:
