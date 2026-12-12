@@ -24,12 +24,14 @@
 - **Move the What-If sliders (`Attendance`, `Study hours`):**
   > *"When we raise `Attendance` to 85% and `Study hours` to 22/week for a Medium-risk student like `#14`, `predict_from_raw` re-runs the pipeline live and shows the Before → After risk drop."*
 
-### Minute 1:30 – 2:30 | Human-in-the-Loop Action (`Agent Console` Tab)
+### Minute 1:30 – 2:30 | Human-in-the-Loop Action & Agent Limits (`Agent Console` Tab)
 - **Action:** Click the **Agent Console** tab (note the *"Human-in-the-loop: advisor approves every action"* badge).
 - **Point to the `Likely to improve` (`1,808`) vs `Needs intensive support` (`232`) cards and queue table:**
-  > *"The queue defaults to 'Likely to improve first'—showing `Priority`, `Student`, `Risk level`, `Risk`, `Main factors`, `Suggested plan`, and `Expected result`. For Student `#5295`, the top-2 plan brings risk from `>99% -> <1%`."*
-- **Action:** Select **Student `#5295`**, switch `Outreach Audience` (`mentor`, `student`, `parent`), and click **Approve plan**:
-  > *"The agent drafts an audience-appropriate message strictly from that student's own plan actions—never mentioning risk scores or sensitive attributes—and the advisor approves every plan before exporting the approved CSV."*
+  > *"The queue defaults to 'Likely to improve first'—showing `Priority`, `Student`, `Risk level`, `Risk`, `Main factors`, `Suggested plan`, and `Expected result`."*
+- **Action (Likely to improve example — Student `#5515`):** Set **Show** to `All (2040)` and select **Student `#5515`** (`Priority 960`), then switch `Outreach Audience` (`mentor`, `student`, `parent`) and click **Approve plan**:
+  > *"For Student #5515, the main factors are `Study hours`, `Attendance`, and `Parental involvement`. Simulating `Attendance counselling / mentor + Study-skills coaching` (`Attendance 75% -> 85%`, `Hours_Studied 11 -> 16 hrs/wk`) drops estimated risk from `>99% -> 15%`. The agent drafts an outreach message strictly from those plan actions—never mentioning risk scores or sensitive attributes—and the advisor approves it."*
+- **Action (Agent knows its limits — Student `#1101`):** Switch **Sort by** to `Needs intensive support` and select **Student `#1101`** (`Priority 1`, `Outreach Audience = mentor`):
+  > *"Equally important, our agent knows its limits. For Student #1101—driven by `Attendance`, `Study hours`, and `Access to resources`—standard nudges (`Attendance 62% -> 72%`, `Hours_Studied 3 -> 8 hrs/wk`) still leave risk at `>99% -> >99%`. Instead of pretending a quick nudge solves it, the agent labels it `Needs intensive support` and drafts a mentor message requesting a structured one-to-one meeting, a referral to the student counsellor, and a weekly progress check for the next month."*
 
 ### Minute 2:30 – 3:00 | Credibility & Guardrails (`Model & Fairness` Tab)
 - **Action:** Click the **Model & Fairness** tab.
