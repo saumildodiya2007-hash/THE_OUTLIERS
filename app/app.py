@@ -72,6 +72,8 @@ STITCH_THEMES = {
         "risk_low_bg": "#D3F9DC",
         "risk_low_fg": "#002109",
         "shadow": "0 2px 8px rgba(15, 23, 42, 0.06)",
+        "active_pill_bg": "#206777",
+        "active_pill_fg": "#EFFBFF",
     },
     "dark": {
         "primary": "#9ECEDC",
@@ -100,6 +102,8 @@ STITCH_THEMES = {
         "risk_low_bg": "#0B4220",
         "risk_low_fg": "#C5FFC9",
         "shadow": "0 4px 14px rgba(0, 0, 0, 0.30)",
+        "active_pill_bg": "#06B6D4",
+        "active_pill_fg": "#001F26",
     },
 }
 
@@ -277,6 +281,8 @@ def inject_custom_css() -> None:
             --risk-low-bg: {t['risk_low_bg']};
             --risk-low-fg: {t['risk_low_fg']};
             --card-shadow: {t['shadow']};
+            --active-pill-bg: {t['active_pill_bg']};
+            --active-pill-fg: {t['active_pill_fg']};
             --radius-sm: 6px;
             --radius-default: 10px;
             --radius-md: 12px;
@@ -445,21 +451,45 @@ def inject_custom_css() -> None:
             margin-top: 4px;
             overflow: hidden;
         }}
-        div.stButton > button[kind="primary"] {{
-            background-color: var(--primary) !important;
-            color: var(--on-primary) !important;
-            border: none !important;
+        div.stButton > button,
+        div.stDownloadButton > button,
+        button[data-testid="stBaseButton-secondary"] {{
+            border-radius: var(--radius-full) !important;
+            background-color: var(--surface-low) !important;
+            color: var(--on-surface) !important;
+            border: 1px solid var(--outline-variant) !important;
+        }}
+        div.stButton > button *,
+        div.stDownloadButton > button *,
+        button[data-testid="stBaseButton-secondary"] * {{
+            color: var(--on-surface) !important;
+        }}
+        div.stButton > button[kind="primary"],
+        div.stButton > button[data-testid="stBaseButton-primary"],
+        button[data-testid="stBaseButton-primary"] {{
+            background-color: var(--active-pill-bg) !important;
+            color: var(--active-pill-fg) !important;
+            border: 1px solid var(--active-pill-bg) !important;
             border-radius: var(--radius-full) !important;
             font-weight: 600 !important;
         }}
-        div.stButton > button, div.stDownloadButton > button {{
-            border-radius: var(--radius-full) !important;
-            background-color: var(--surface-low);
-            color: var(--on-surface);
-            border: 1px solid var(--outline-variant);
+        div.stButton > button[kind="primary"] *,
+        div.stButton > button[data-testid="stBaseButton-primary"] *,
+        button[data-testid="stBaseButton-primary"] * {{
+            color: var(--active-pill-fg) !important;
         }}
-        div.stButton > button:hover, div.stDownloadButton > button:hover {{
+        div.stButton > button:hover,
+        div.stDownloadButton > button:hover,
+        button[data-testid="stBaseButton-secondary"]:hover {{
             border-color: var(--cyan-accent) !important;
+        }}
+        div.stButton > button[kind="primary"]:hover,
+        div.stButton > button[data-testid="stBaseButton-primary"]:hover,
+        button[data-testid="stBaseButton-primary"]:hover {{
+            background-color: var(--active-pill-bg) !important;
+            color: var(--active-pill-fg) !important;
+            border-color: var(--active-pill-bg) !important;
+            filter: brightness(1.06);
         }}
         .stSelectbox label, .stSlider label, .stTextInput label, .stTextArea label, .stMultiSelect label {{
             color: var(--on-surface) !important;
@@ -676,23 +706,28 @@ def load_case_queue():
     return build_case_queue(raw_df, merged_df, model=model, threshold=float(metrics["chosen_threshold"]))
 
 
-def make_risk_gauge(risk_score: float, threshold: float = 0.71) -> go.Figure:
-    """Create a Stitch-themed Plotly gauge chart using the shared risk colour constants."""
+def make_risk_gauge(
+    risk_score: float,
+    threshold: float = 0.71,
+    title_text: str = "Chance of falling behind",
+    height: int = 240,
+) -> go.Figure:
+    """Create a Stitch-themed Plotly gauge displaying >99% / <1% at the extremes."""
     t = _theme_tokens()
+    bar_color = COLOR_HIGH if risk_score >= threshold else (COLOR_MEDIUM if risk_score >= 0.05 else COLOR_LOW)
     fig = go.Figure(
         go.Indicator(
-            mode="gauge+number",
+            mode="gauge",
             value=round(risk_score * 100, 1),
-            number={"suffix": "%", "font": {"size": 36, "color": t["on_surface"]}},
-            title={"text": "Chance of Falling Behind", "font": {"size": 14, "color": t["on_surface_variant"]}},
+            title={"text": title_text, "font": {"size": 14, "color": t["on_surface_variant"]}},
             gauge={
                 "axis": {"range": [0, 100], "tickcolor": t["on_surface_variant"]},
-                "bar": {"color": COLOR_ACCENT},
+                "bar": {"color": bar_color},
                 "bgcolor": t["surface_low"],
                 "steps": [
-                    {"range": [0, 5], "color": "rgba(34, 197, 94, 0.25)"},
-                    {"range": [5, threshold * 100], "color": "rgba(245, 158, 11, 0.25)"},
-                    {"range": [threshold * 100, 100], "color": "rgba(239, 68, 68, 0.28)"},
+                    {"range": [0, 5], "color": "rgba(34, 197, 94, 0.22)"},
+                    {"range": [5, threshold * 100], "color": "rgba(245, 158, 11, 0.22)"},
+                    {"range": [threshold * 100, 100], "color": "rgba(239, 68, 68, 0.25)"},
                 ],
                 "threshold": {
                     "line": {"color": COLOR_HIGH, "width": 3},
@@ -702,7 +737,16 @@ def make_risk_gauge(risk_score: float, threshold: float = 0.71) -> go.Figure:
             },
         )
     )
-    return style_plotly_fig(fig, height=270)
+    fig.add_annotation(
+        text=f"<b>{format_risk_pct(risk_score)}</b>",
+        x=0.5,
+        y=0.22,
+        xref="paper",
+        yref="paper",
+        showarrow=False,
+        font=dict(size=32, color=t["on_surface"], family="Red Hat Text, sans-serif"),
+    )
+    return style_plotly_fig(fig, height=height)
 
 
 def make_shap_bar_chart(shap_row: pd.Series) -> go.Figure:
@@ -1102,7 +1146,7 @@ def page_overview() -> None:
         reasons_text = format_allowed_reasons(shap_df.iloc[sid], raw_df.iloc[sid], max_items=3)
         card_border = f"2px solid {COLOR_ACCENT}" if idx_row == 0 else "1px solid var(--outline-variant)"
 
-        c_info, c_btn = st.columns([5.2, 1.2], vertical_alignment="center")
+        c_info, c_btn = st.columns([4.6, 1.8], vertical_alignment="center")
         with c_info:
             st.markdown(
                 f'<div class="ui-card" style="border:{card_border}; margin-bottom:0; padding:0.95rem 1.15rem;">'
@@ -1115,8 +1159,12 @@ def page_overview() -> None:
                 unsafe_allow_html=True,
             )
         with c_btn:
+            b_view, b_draft = st.columns([0.85, 1.25], gap="small")
+            if b_view.button("View", key=f"ov_view_{sid}", type="secondary", use_container_width=True):
+                st.session_state["selected_student_id"] = sid
+                st.switch_page(PAGE_DETAIL)
             btn_type = "primary" if idx_row == 0 else "secondary"
-            if st.button("✉ Draft message", key=f"ov_draft_{sid}", type=btn_type, use_container_width=True):
+            if b_draft.button("✉ Draft message", key=f"ov_draft_{sid}", type=btn_type, use_container_width=True):
                 st.session_state["agent_case_select"] = sid
                 st.switch_page(PAGE_QUEUE)
         st.markdown('<div style="height: 0.55rem;"></div>', unsafe_allow_html=True)
@@ -1328,106 +1376,241 @@ def page_students() -> None:
             st.rerun()
 
 
+PLAN_CARD_DESCRIPTIONS = {
+    "raise attendance": "Attendance coaching and weekly check-ins to rebuild consistent class presence.",
+    "add study hours": "Structured weekly study schedule and study-skills coaching.",
+    "add tutoring": "Scheduled subject tutoring sessions for extra guided practice.",
+    "motivation check-in": "Peer mentoring and regular advisor/family goal check-ins.",
+    "improve access to resources": "Library study space, device, or internet access support.",
+    "counsellor referral": "One-to-one student counsellor referral and coordinated support plan.",
+}
+
+
+def _detail_top_reasons(shap_row: pd.Series, raw_row: pd.Series, max_items: int = 4) -> list[tuple[str, int]]:
+    """Return [(allowed_reason_phrase, relative_pct_width)] from real grouped SHAP without raw numbers."""
+    ranked = sorted(
+        ALLOWED_REASON_MAP,
+        key=lambda item: float(shap_row.get(item[0], 0.0)),
+        reverse=True,
+    )
+    items = [
+        (phrase, float(shap_row.get(col, 0.0)))
+        for col, risky_fn, phrase in ranked
+        if float(shap_row.get(col, 0.0)) > 0 and risky_fn(raw_row)
+    ]
+    if not items:
+        items = [
+            (phrase, float(shap_row.get(col, 0.0)))
+            for col, _, phrase in ranked
+            if float(shap_row.get(col, 0.0)) > 0
+        ]
+    items = items[:max_items]
+    if not items:
+        return []
+    max_val = max(v for _, v in items) or 1.0
+    return [(phrase, max(14, int(round(val / max_val * 100)))) for phrase, val in items]
+
+
+def _detail_allowed_actions(rec_actions_str: str, plan_actions_str: str, plan_outcome: str) -> list[str]:
+    """Map existing recommendation / plan actions strictly to the 6 allowed plan phrases."""
+    actions = []
+    combined = f"{plan_actions_str} | {rec_actions_str}".replace("+", "|")
+    for part in combined.split("|"):
+        mapped = ALLOWED_PLAN_MAP.get(part.strip())
+        if mapped and mapped not in actions:
+            actions.append(mapped)
+    if plan_outcome == "Needs intensive support" and "counsellor referral" not in actions:
+        actions = actions[:2] + ["counsellor referral"]
+    return actions[:3] if actions else ["counsellor referral"]
+
+
 def page_student_detail() -> None:
-    """Hidden Student Detail & What-If page opened via 'View' in Students."""
+    """Student Detail view matching Stitch Student Detail (light and dark) with real src/ & models/ data."""
     model, metrics = load_model_and_metrics()
     threshold = float(metrics["chosen_threshold"])
     raw_df, merged_df, shap_df, _ = load_dashboard_data()
+    queue_df = load_case_queue()
     _render_sidebar_filters(merged_df)
 
-    if st.button("← Back to Students", key="detail_back_students"):
+    if st.button("← Back to students", key="detail_back_students", type="secondary"):
         st.switch_page(PAGE_STUDENTS)
 
-    default_sid = int(st.session_state.get("selected_student_id", int(merged_df.sort_values("risk_score", ascending=False).iloc[0]["student_id"])))
-    all_ids = merged_df.sort_values("risk_score", ascending=False)["student_id"].tolist()
-    default_idx = all_ids.index(default_sid) if default_sid in all_ids else 0
+    default_sid = int(sort_case_queue(queue_df, "Quick wins first").iloc[0]["student_id"])
+    raw_sid = st.session_state.get("selected_student_id", default_sid)
 
-    selected_id = st.selectbox(
-        f"Select {pretty('student_id')}",
-        options=all_ids,
-        index=default_idx,
-        key="detail_student_select",
-    )
-    st.session_state["selected_student_id"] = int(selected_id)
+    try:
+        sid = int(raw_sid)
+    except (TypeError, ValueError):
+        sid = -1
 
-    student_row = merged_df[merged_df["student_id"] == selected_id].iloc[0]
-    raw_row = raw_df.iloc[int(selected_id)]
-    shap_row = shap_df.iloc[int(selected_id)]
+    if sid not in raw_df.index:
+        st.warning(f"We could not find student {raw_sid}. Check the number and try again.")
+        if st.button("Return to Students list", key="detail_err_back", type="primary"):
+            st.switch_page(PAGE_STUDENTS)
+        return
 
-    _page_header(f"Student #{int(selected_id)}", "Individual risk profile, main factors, and live What-If simulator.")
+    st.session_state["selected_student_id"] = sid
+    student_row = merged_df[merged_df["student_id"] == sid].iloc[0]
+    raw_row = raw_df.iloc[sid]
+    shap_row = shap_df.iloc[sid]
 
-    left, right = st.columns([1, 1.3])
-    with left:
-        st.plotly_chart(make_risk_gauge(float(student_row["risk_score"]), threshold), use_container_width=True)
-        st.markdown(
-            f'<div style="text-align:center; margin-top:-0.5rem;">{_band_pill(str(student_row["risk_band"]))}</div>',
-            unsafe_allow_html=True,
+    queue_match = queue_df[queue_df["student_id"] == sid]
+    if queue_match.empty:
+        outcome = "Quick win"
+        plan_actions_str = "Advisor check-in"
+        case_row = pd.Series(
+            {
+                "priority_rank": 0,
+                "student_id": sid,
+                "risk_band": str(student_row["risk_band"]),
+                "risk_before": round(float(student_row["risk_score"]), 2),
+                "risk_after": round(float(student_row["risk_score"]), 2),
+                "log_odds": 0.0,
+                "log_odds_after": 0.0,
+                "log_odds_drop": 0.0,
+                "plan_actions": plan_actions_str,
+                "plan_outcome": outcome,
+            }
         )
-    with right:
-        _render_driver_and_action_cards(student_row)
-        with st.expander("Advisor Summary", expanded=False):
-            st.write(build_advisor_summary(student_row, raw_row))
+    else:
+        case_row = queue_match.iloc[0]
+        outcome = str(case_row["plan_outcome"])
+        plan_actions_str = str(case_row["plan_actions"])
 
-    with st.expander("Main Factors Chart", expanded=False):
-        st.plotly_chart(make_shap_bar_chart(shap_row), use_container_width=True)
+    band = str(student_row["risk_band"])
+    risk_prob = float(student_row["risk_score"])
 
-    st.divider()
-    st.subheader("What-If Simulator")
-    wf_left, wf_right = st.columns([1.35, 1])
-    with wf_left:
-        w1, w2 = st.columns(2)
-        with w1:
-            new_att = st.slider(f"{pretty('Attendance')} (%)", 60, 100, int(raw_row["Attendance"]))
-            new_hours = st.slider(f"{pretty('Hours_Studied')} / week", 1, 44, int(raw_row["Hours_Studied"]))
-            new_tut = st.slider(pretty("Tutoring_Sessions"), 0, 8, int(raw_row["Tutoring_Sessions"]))
-        with w2:
-            new_mot = st.selectbox(
-                pretty("Motivation_Level"),
-                ["Low", "Medium", "High"],
-                index=["Low", "Medium", "High"].index(str(raw_row["Motivation_Level"])),
+    if outcome == "Needs intensive support":
+        headline_sentence = "This student needs one-to-one help and a counsellor."
+    elif band == "High":
+        headline_sentence = "This student has a very high chance of falling behind, but a few changes could help a lot."
+    elif band == "Medium":
+        headline_sentence = "This student has a moderate chance of falling behind, and a few changes could help."
+    else:
+        headline_sentence = "This student is currently on track with a low chance of falling behind."
+
+    outcome_badge = (
+        _outcome_pill(outcome)
+        if not queue_match.empty
+        else f'<span class="badge" style="background:var(--surface-high); color:var(--on-surface-variant);">Routine monitoring</span>'
+    )
+
+    st.markdown(
+        f'<div style="display:flex; align-items:center; gap:0.65rem; flex-wrap:wrap; margin-top:0.35rem;">'
+        f'<span class="ssr-mono" style="font-size:1.75rem; font-weight:700;">Student #{sid}</span>'
+        f'{_band_pill(band, suffix=" chance")}'
+        f'{outcome_badge}'
+        f'</div>',
+        unsafe_allow_html=True,
+    )
+    st.markdown(f'<div class="ssr-page-sub" style="margin-top:0.3rem;">{headline_sentence}</div>', unsafe_allow_html=True)
+    st.markdown(
+        '<div class="ssr-proxy-note">Risk is based on exam scores, an early warning sign of dropout.</div>',
+        unsafe_allow_html=True,
+    )
+
+    left_col, right_col = st.columns([1.0, 1.15], gap="large")
+
+    # LEFT COLUMN: 1. Gauge, 2. Why flagged, 3. Recommended actions
+    with left_col:
+        st.markdown("#### Chance of falling behind")
+        st.plotly_chart(
+            make_risk_gauge(risk_prob, threshold, title_text="Chance of falling behind", height=230),
+            use_container_width=True,
+            key=f"detail_gauge_now_{sid}",
+        )
+
+        st.markdown("#### Why this student is flagged")
+        top_reasons = _detail_top_reasons(shap_row, raw_row, max_items=4)
+        if top_reasons:
+            bars_html = []
+            for phrase, width_pct in top_reasons:
+                bars_html.append(
+                    f'<div class="driver-row">'
+                    f'<div style="display:flex; justify-content:space-between; font-size:0.9rem;">'
+                    f'<span style="font-weight:500; color:var(--on-surface);">{phrase}</span>'
+                    f'</div>'
+                    f'<div class="driver-bar-track">'
+                    f'<div style="width:{width_pct}%; height:100%; background:{COLOR_HIGH}; border-radius:4px;"></div>'
+                    f'</div>'
+                    f'</div>'
+                )
+            st.markdown(f'<div class="ui-card">{"".join(bars_html)}</div>', unsafe_allow_html=True)
+        else:
+            st.markdown(
+                '<div class="ui-card" style="color:var(--on-surface-variant);">No major actionable risk factors flagged.</div>',
+                unsafe_allow_html=True,
             )
-            new_res = st.selectbox(
-                pretty("Access_to_Resources"),
-                ["Low", "Medium", "High"],
-                index=["Low", "Medium", "High"].index(str(raw_row["Access_to_Resources"])),
+        st.caption("Other factors are shown for context only and never drive recommendations.")
+
+        st.markdown("#### Recommended actions")
+        action_list = _detail_allowed_actions(str(student_row["recommended_actions"]), plan_actions_str, outcome)
+        for act_phrase in action_list:
+            desc = PLAN_CARD_DESCRIPTIONS.get(act_phrase, "Recommended based on this student's top factors.")
+            st.markdown(
+                f'<div class="ui-card" style="padding:0.75rem 1rem; margin-bottom:0.5rem; border-left:3px solid var(--cyan-accent);">'
+                f'<div style="font-weight:600; font-size:0.95rem;">{act_phrase}</div>'
+                f'<div style="font-size:0.82rem; color:var(--on-surface-variant); margin-top:0.15rem;">{desc}</div>'
+                f'</div>',
+                unsafe_allow_html=True,
             )
-            new_par = st.selectbox(
-                pretty("Parental_Involvement"),
-                ["Low", "Medium", "High"],
-                index=["Low", "Medium", "High"].index(str(raw_row["Parental_Involvement"])),
-            )
 
-    whatif_df = pd.DataFrame([raw_row.copy()])
-    whatif_df["Attendance"] = new_att
-    whatif_df["Hours_Studied"] = new_hours
-    whatif_df["Tutoring_Sessions"] = new_tut
-    whatif_df["Motivation_Level"] = new_mot
-    whatif_df["Access_to_Resources"] = new_res
-    whatif_df["Parental_Involvement"] = new_par
-    after_pred = predict_from_raw(whatif_df, model=model, threshold=threshold).iloc[0]
+    # RIGHT COLUMN: 4. What if? (3 sliders + After changes gauge), 5. Message + Approve plan
+    with right_col:
+        st.markdown("#### What if?")
+        new_att = st.slider("Attendance", 0, 100, int(raw_row["Attendance"]), key=f"wf_att_{sid}")
+        new_hours = st.slider("Hours studied per week", 0, 44, int(raw_row["Hours_Studied"]), key=f"wf_hrs_{sid}")
+        new_tut = st.slider("Tutoring sessions", 0, 8, int(raw_row["Tutoring_Sessions"]), key=f"wf_tut_{sid}")
 
-    before_prob = float(student_row["risk_score"])
-    after_prob = float(after_pred["risk_score"])
-    delta_pp = (after_prob - before_prob) * 100
-    delta_color = COLOR_LOW if delta_pp < -0.05 else (COLOR_HIGH if delta_pp > 0.05 else COLOR_MUTED)
+        whatif_df = pd.DataFrame([raw_row.copy()])
+        whatif_df["Attendance"] = new_att
+        whatif_df["Hours_Studied"] = new_hours
+        whatif_df["Tutoring_Sessions"] = new_tut
+        after_pred = predict_from_raw(whatif_df, model=model, threshold=threshold).iloc[0]
+        after_prob = float(after_pred["risk_score"])
 
-    with wf_right:
-        st.markdown(
-            f"""
-            <div class="ui-card" style="text-align:center; padding:1.25rem 1rem;">
-                <div style="font-size:0.85rem; color:var(--on-surface-variant); margin-bottom:0.4rem;">Before &rarr; After</div>
-                <div style="font-size:2.05rem; font-weight:700; color:var(--on-surface);">
-                    {format_risk_pct(before_prob)} &rarr;
-                    <span style="color:{delta_color};">{format_risk_pct(after_prob)}</span>
-                </div>
-                <div style="font-size:0.95rem; font-weight:600; color:{delta_color}; margin-top:0.3rem;">
-                    {delta_pp:+.1f} pp &middot; {student_row['risk_band']} &rarr; {after_pred['risk_band']}
-                </div>
-            </div>
-            """,
-            unsafe_allow_html=True,
+        st.plotly_chart(
+            make_risk_gauge(after_prob, threshold, title_text="After changes", height=225),
+            use_container_width=True,
+            key=f"detail_gauge_after_{sid}",
         )
         st.caption("Model-estimated impact, not a guaranteed outcome.")
+        if after_prob > 0.99:
+            st.info("Small changes alone are unlikely to be enough.")
+
+        st.markdown("#### Message")
+        tab_m, tab_s, tab_p = st.tabs(["Mentor", "Student", "Parent"])
+        edited_msgs = {}
+        for tab_obj, aud in [(tab_m, "mentor"), (tab_s, "student"), (tab_p, "parent")]:
+            with tab_obj:
+                msg_key = f"detail_draft_{sid}_{aud}"
+                if msg_key not in st.session_state:
+                    st.session_state[msg_key] = draft_outreach(case_row, audience=aud, raw_row=raw_row)
+                txt = st.text_area(
+                    f"{aud.capitalize()} message",
+                    value=st.session_state[msg_key],
+                    height=135,
+                    label_visibility="collapsed",
+                    key=f"detail_ta_{sid}_{aud}",
+                )
+                st.session_state[msg_key] = txt
+                edited_msgs[aud] = txt
+
+        if "approved_cases" not in st.session_state:
+            st.session_state["approved_cases"] = []
+        already_approved = any(c["student_id"] == sid for c in st.session_state["approved_cases"])
+        btn_label = "Approved ✓" if already_approved else "Approve plan"
+
+        if st.button(
+            btn_label,
+            key=f"detail_approve_{sid}",
+            type="primary",
+            disabled=already_approved,
+            use_container_width=True,
+        ):
+            _approve_case_entry(case_row, "mentor", edited_msgs["mentor"])
+            st.rerun()
+        st.caption("Advisor approves every action.")
 
 
 def page_action_queue() -> None:
