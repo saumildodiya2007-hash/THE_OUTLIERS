@@ -330,7 +330,7 @@ def inject_custom_css() -> None:
         }}
         .block-container, [data-testid="stMainBlockContainer"] {{
             padding-top: 3.75rem !important;
-            padding-bottom: 2rem;
+            padding-bottom: 6.5rem !important;
             max-width: 1480px;
         }}
         .ssr-header-wrap {{
@@ -562,6 +562,60 @@ def inject_custom_css() -> None:
         }}
         @media (prefers-reduced-motion: reduce) {{
             .ask-dot {{ animation: none !important; }}
+        }}
+        .doom-fab-dock-anchor {{
+            display: none !important;
+        }}
+        [data-testid="stVerticalBlock"]:has(.doom-fab-dock-anchor):not(:has([data-testid="stVerticalBlock"] .doom-fab-dock-anchor)) {{
+            position: fixed !important;
+            right: 20px !important;
+            bottom: 18px !important;
+            width: 270px !important;
+            height: 86px !important;
+            z-index: 999 !important;
+            pointer-events: none !important;
+            gap: 0 !important;
+            display: block !important;
+        }}
+        [data-testid="stVerticalBlock"]:has(.doom-fab-dock-anchor):not(:has([data-testid="stVerticalBlock"] .doom-fab-dock-anchor)) iframe {{
+            position: absolute !important;
+            right: 0 !important;
+            bottom: 0 !important;
+            width: 270px !important;
+            height: 86px !important;
+            border: none !important;
+            background: transparent !important;
+            pointer-events: none !important;
+        }}
+        [data-testid="stVerticalBlock"]:has(.doom-fab-dock-anchor):not(:has([data-testid="stVerticalBlock"] .doom-fab-dock-anchor)) div.stButton {{
+            position: absolute !important;
+            right: 0 !important;
+            bottom: 6px !important;
+            width: 68px !important;
+            height: 68px !important;
+            pointer-events: auto !important;
+            margin: 0 !important;
+        }}
+        [data-testid="stVerticalBlock"]:has(.doom-fab-dock-anchor):not(:has([data-testid="stVerticalBlock"] .doom-fab-dock-anchor)) div.stButton > button {{
+            width: 68px !important;
+            height: 68px !important;
+            min-height: 68px !important;
+            padding: 0 !important;
+            border-radius: 9999px !important;
+            background: transparent !important;
+            border: 2px solid transparent !important;
+            box-shadow: none !important;
+            color: transparent !important;
+        }}
+        [data-testid="stVerticalBlock"]:has(.doom-fab-dock-anchor):not(:has([data-testid="stVerticalBlock"] .doom-fab-dock-anchor)) div.stButton > button:hover {{
+            border-color: var(--cyan-accent) !important;
+            background: rgba(6, 182, 212, 0.10) !important;
+        }}
+        [data-testid="stDialog"] [role="dialog"] {{
+            background-color: var(--card-bg) !important;
+            color: var(--on-surface) !important;
+            border: 1px solid var(--outline-variant) !important;
+            max-width: min(560px, 96vw) !important;
         }}
         .tf-cards-anchor {{
             display: none !important;
@@ -1183,7 +1237,13 @@ def _resolve_student_followup(query: str, cur_sid: int | None) -> str:
     return query
 
 
-def _render_chat_payload(payload: dict, turn_idx: int, threshold: float, raw_df: pd.DataFrame) -> None:
+def _render_chat_payload(
+    payload: dict,
+    turn_idx: int,
+    threshold: float,
+    raw_df: pd.DataFrame,
+    key_prefix: str = "ask",
+) -> None:
     """Render structured tool output cards inside an assistant chat reply (cyan palette only)."""
     if "error" in payload:
         return
@@ -1250,7 +1310,7 @@ def _render_chat_payload(payload: dict, turn_idx: int, threshold: float, raw_df:
                     make_risk_gauge(float(data["risk_score"]), threshold, height=185, value_font_size=24, use_cyan_low=True),
                     use_container_width=True,
                     config={"displayModeBar": False},
-                    key=f"chat_gauge_{turn_idx}",
+                    key=f"{key_prefix}_gauge_{turn_idx}",
                 )
             with c2:
                 _render_driver_and_action_cards(pd.Series(data), use_cyan_only=True)
@@ -1272,14 +1332,14 @@ def _render_chat_payload(payload: dict, turn_idx: int, threshold: float, raw_df:
                     make_risk_gauge(float(data["risk_before"]), threshold, title_text="Now", height=160, value_font_size=22, use_cyan_low=True),
                     use_container_width=True,
                     config={"displayModeBar": False},
-                    key=f"chat_plan_before_{turn_idx}",
+                    key=f"{key_prefix}_plan_before_{turn_idx}",
                 )
             with g2:
                 st.plotly_chart(
                     make_risk_gauge(float(data["risk_after"]), threshold, title_text="After plan", height=160, value_font_size=22, use_cyan_low=True),
                     use_container_width=True,
                     config={"displayModeBar": False},
-                    key=f"chat_plan_after_{turn_idx}",
+                    key=f"{key_prefix}_plan_after_{turn_idx}",
                 )
             for line in _build_plan_action_lines(str(data["plan_actions"]), str(data["plan_outcome"])):
                 st.markdown(
@@ -1294,13 +1354,13 @@ def _render_chat_payload(payload: dict, turn_idx: int, threshold: float, raw_df:
                     "Approved ✓" if is_approved else "Approve this plan",
                     type="primary",
                     disabled=is_approved,
-                    key=f"chat_approve_plan_{turn_idx}",
+                    key=f"{key_prefix}_approve_plan_{turn_idx}",
                     use_container_width=True,
                 ):
                     case_row = data["case_row"]
                     msg_text = draft_outreach(case_row, audience="mentor", raw_row=raw_df.iloc[sid])
                     _approve_case_entry(case_row, "mentor", msg_text)
-                    st.rerun()
+                    st.rerun(scope="app")
             st.markdown(
                 '<div style="font-size:0.78rem; color:var(--on-surface-variant); text-align:center; margin-top:0.2rem;">'
                 'Model-estimated impact, not a guaranteed outcome.</div>',
@@ -1322,11 +1382,11 @@ def _render_chat_payload(payload: dict, turn_idx: int, threshold: float, raw_df:
                 "Approved ✓" if is_approved else "Approve this plan",
                 type="primary",
                 disabled=is_approved,
-                key=f"chat_approve_draft_{turn_idx}",
+                key=f"{key_prefix}_approve_draft_{turn_idx}",
                 use_container_width=True,
             ):
                 _approve_case_entry(data["case_row"], data["audience"], data["message"])
-                st.rerun()
+                st.rerun(scope="app")
 
     elif tool == "what_if":
         delta_color = COLOR_ACCENT if data["after_prob"] < data["before_prob"] else COLOR_HIGH
@@ -2607,12 +2667,11 @@ ASK_STARTER_QUESTIONS = [
 ]
 
 
-def page_ask_assistant() -> None:
-    """Ask Assistant page matching Stitch ask_assistant (light & dark) with DR.DOOM mascot."""
+def _render_doom_chat_body(key_prefix: str = "ask", include_minimise: bool = False) -> None:
+    """Shared DR.DOOM chat UI used by both Ask Assistant page and the floating popup dialog."""
     model, metrics = load_model_and_metrics()
     threshold = float(metrics["chosen_threshold"])
     raw_df, merged_df, _, fairness_df = load_dashboard_data()
-    _render_sidebar_filters(merged_df)
     queue_df = load_case_queue()
     t = _theme_tokens()
     is_dark = _active_theme_name() == "dark"
@@ -2636,115 +2695,118 @@ def page_ask_assistant() -> None:
 
     intensive_count = int((queue_df["plan_outcome"] == "Needs intensive support").sum())
 
-    # Centered ~760px chat panel
-    with st.container(border=True):
-        st.markdown('<span class="ask-panel-anchor"></span>', unsafe_allow_html=True)
+    if include_minimise:
+        _, min_col = st.columns([4.2, 1.3], vertical_alignment="center")
+        if min_col.button("– Minimise", key=f"{key_prefix}_minimise_btn", use_container_width=True):
+            st.session_state["doom_dialog_open"] = False
+            st.rerun(scope="app")
 
-        # DR.DOOM robot + bold green name (the only green parts on the page)
-        _render_dr_doom_robot(is_dark)
-        st.markdown(
-            f'<div style="text-align:center; font-family:var(--font-display); font-size:1.35rem; font-weight:800; '
-            f'color:{t["risk_low_text"]}; letter-spacing:0.03em; margin-top:-0.25rem; margin-bottom:0.65rem;">DR.DOOM</div>',
-            unsafe_allow_html=True,
-        )
+    # DR.DOOM robot + bold green name (the only green parts)
+    _render_dr_doom_robot(is_dark)
+    st.markdown(
+        f'<div style="text-align:center; font-family:var(--font-display); font-size:1.35rem; font-weight:800; '
+        f'color:{t["risk_low_text"]}; letter-spacing:0.03em; margin-top:-0.25rem; margin-bottom:0.65rem;">DR.DOOM</div>',
+        unsafe_allow_html=True,
+    )
 
-        # Opening message + subline + caveat
-        st.markdown(
-            f"""
-            <div style="text-align:center; margin-bottom:1rem;">
-                <div style="font-family:var(--font-display); font-size:1.55rem; font-weight:700; line-height:1.25; color:var(--on-surface);">
-                    {intensive_count:,} students need intensive support right now.
-                </div>
-                <div style="font-size:1rem; color:var(--on-surface-variant); margin-top:0.25rem;">
-                    Where shall we start?
-                </div>
-                <div style="font-size:0.8rem; color:var(--on-surface-variant); margin-top:0.35rem;">
-                    Risk is based on exam scores, an early warning sign of dropout.
-                </div>
+    # Opening message + subline + caveat
+    st.markdown(
+        f"""
+        <div style="text-align:center; margin-bottom:1rem;">
+            <div style="font-family:var(--font-display); font-size:1.45rem; font-weight:700; line-height:1.25; color:var(--on-surface);">
+                {intensive_count:,} students need intensive support right now.
             </div>
-            """,
-            unsafe_allow_html=True,
-        )
+            <div style="font-size:0.96rem; color:var(--on-surface-variant); margin-top:0.25rem;">
+                Where shall we start?
+            </div>
+            <div style="font-size:0.78rem; color:var(--on-surface-variant); margin-top:0.35rem;">
+                Risk is based on exam scores, an early warning sign of dropout.
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
-        # 4 starter cards in a 2x2 grid
-        clicked_starter = None
-        sr1_c1, sr1_c2 = st.columns(2, gap="small")
-        sr2_c1, sr2_c2 = st.columns(2, gap="small")
-        for col_obj, idx, q_text in [
-            (sr1_c1, 0, ASK_STARTER_QUESTIONS[0]),
-            (sr1_c2, 1, ASK_STARTER_QUESTIONS[1]),
-            (sr2_c1, 2, ASK_STARTER_QUESTIONS[2]),
-            (sr2_c2, 3, ASK_STARTER_QUESTIONS[3]),
-        ]:
-            if col_obj.button(q_text, key=f"ask_starter_{idx}", use_container_width=True):
-                clicked_starter = q_text
+    # 4 starter cards in a 2x2 grid
+    clicked_starter = None
+    sr1_c1, sr1_c2 = st.columns(2, gap="small")
+    sr2_c1, sr2_c2 = st.columns(2, gap="small")
+    for col_obj, idx, q_text in [
+        (sr1_c1, 0, ASK_STARTER_QUESTIONS[0]),
+        (sr1_c2, 1, ASK_STARTER_QUESTIONS[1]),
+        (sr2_c1, 2, ASK_STARTER_QUESTIONS[2]),
+        (sr2_c2, 3, ASK_STARTER_QUESTIONS[3]),
+    ]:
+        if col_obj.button(q_text, key=f"{key_prefix}_starter_{idx}", use_container_width=True):
+            clicked_starter = q_text
 
-        st.markdown(
-            '<div style="border-bottom:1px solid var(--outline-variant); margin:0.85rem 0;"></div>',
-            unsafe_allow_html=True,
-        )
+    st.markdown(
+        '<div style="border-bottom:1px solid var(--outline-variant); margin:0.85rem 0;"></div>',
+        unsafe_allow_html=True,
+    )
 
-        # Conversation history (persists across page navigation)
-        clicked_followup = None
-        for turn_idx, msg in enumerate(st.session_state["chat_history"]):
-            if msg["role"] == "user":
-                safe_txt = str(msg["content"]).replace("<", "&lt;").replace(">", "&gt;")
-                st.markdown(
-                    f'<div style="display:flex; justify-content:flex-end; margin-bottom:0.65rem;">'
-                    f'<div class="ask-user-bubble">{safe_txt}</div></div>',
-                    unsafe_allow_html=True,
+    # Shared conversation history (persists across page navigation and popup <-> page)
+    clicked_followup = None
+    for turn_idx, msg in enumerate(st.session_state["chat_history"]):
+        if msg["role"] == "user":
+            safe_txt = str(msg["content"]).replace("<", "&lt;").replace(">", "&gt;")
+            st.markdown(
+                f'<div style="display:flex; justify-content:flex-end; margin-bottom:0.65rem;">'
+                f'<div class="ask-user-bubble">{safe_txt}</div></div>',
+                unsafe_allow_html=True,
+            )
+        else:
+            safe_ans = str(msg["content"]).replace("<", "&lt;").replace(">", "&gt;").replace("\n", "<br>")
+            st.markdown(
+                f'<div style="display:flex; justify-content:flex-start; margin-bottom:0.35rem;">'
+                f'<div class="ask-bot-bubble">{safe_ans}</div></div>',
+                unsafe_allow_html=True,
+            )
+            if "payload" in msg:
+                _render_chat_payload(
+                    msg["payload"],
+                    turn_idx=turn_idx,
+                    threshold=threshold,
+                    raw_df=raw_df,
+                    key_prefix=key_prefix,
                 )
-            else:
-                safe_ans = str(msg["content"]).replace("<", "&lt;").replace(">", "&gt;").replace("\n", "<br>")
-                st.markdown(
-                    f'<div style="display:flex; justify-content:flex-start; margin-bottom:0.35rem;">'
-                    f'<div class="ask-bot-bubble">{safe_ans}</div></div>',
-                    unsafe_allow_html=True,
-                )
-                if "payload" in msg:
-                    _render_chat_payload(
-                        msg["payload"],
-                        turn_idx=turn_idx,
-                        threshold=threshold,
-                        raw_df=raw_df,
-                    )
-                    chips = _followup_chips_for_result(msg["payload"])
-                    if chips:
-                        f_cols = st.columns(len(chips), gap="small")
-                        for c_idx, chip_txt in enumerate(chips):
-                            if f_cols[c_idx].button(
-                                chip_txt,
-                                key=f"ask_fu_{turn_idx}_{c_idx}",
-                                type="secondary",
-                                use_container_width=True,
-                            ):
-                                clicked_followup = chip_txt
-                st.markdown('<div style="height:0.55rem;"></div>', unsafe_allow_html=True)
+                chips = _followup_chips_for_result(msg["payload"])
+                if chips:
+                    f_cols = st.columns(len(chips), gap="small")
+                    for c_idx, chip_txt in enumerate(chips):
+                        if f_cols[c_idx].button(
+                            chip_txt,
+                            key=f"{key_prefix}_fu_{turn_idx}_{c_idx}",
+                            type="secondary",
+                            use_container_width=True,
+                        ):
+                            clicked_followup = chip_txt
+            st.markdown('<div style="height:0.55rem;"></div>', unsafe_allow_html=True)
 
-        typing_slot = st.empty()
+    typing_slot = st.empty()
 
-        # Bottom input + Send button + Footer
-        st.markdown(
-            '<div style="border-top:1px solid var(--outline-variant); margin:0.45rem 0 0.75rem 0;"></div>',
-            unsafe_allow_html=True,
-        )
-        with st.form(key="ask_chat_form", clear_on_submit=True):
-            in_col, send_col = st.columns([5.8, 1.0], gap="small", vertical_alignment="center")
-            with in_col:
-                typed_q = st.text_input(
-                    "Ask about a student or the cohort",
-                    placeholder="Ask about a student or the cohort",
-                    label_visibility="collapsed",
-                    key="ask_text_input",
-                )
-            with send_col:
-                submitted = st.form_submit_button("Send", type="primary", use_container_width=True)
+    # Bottom input + Send button + Footer
+    st.markdown(
+        '<div style="border-top:1px solid var(--outline-variant); margin:0.45rem 0 0.75rem 0;"></div>',
+        unsafe_allow_html=True,
+    )
+    with st.form(key=f"{key_prefix}_chat_form", clear_on_submit=True):
+        in_col, send_col = st.columns([5.8, 1.15], gap="small", vertical_alignment="center")
+        with in_col:
+            typed_q = st.text_input(
+                "Ask about a student or the cohort",
+                placeholder="Ask about a student or the cohort",
+                label_visibility="collapsed",
+                key=f"{key_prefix}_text_input",
+            )
+        with send_col:
+            submitted = st.form_submit_button("Send", type="primary", use_container_width=True)
 
-        st.markdown(
-            '<div style="text-align:center; font-size:0.78rem; color:var(--on-surface-variant); margin-top:0.15rem;">'
-            'Answers come from your data. You approve every action.</div>',
-            unsafe_allow_html=True,
-        )
+    st.markdown(
+        '<div style="text-align:center; font-size:0.78rem; color:var(--on-surface-variant); margin-top:0.15rem;">'
+        'Answers come from your data. You approve every action.</div>',
+        unsafe_allow_html=True,
+    )
 
     pending_query = clicked_starter or clicked_followup or (typed_q.strip() if submitted and typed_q.strip() else None)
     if pending_query:
@@ -2771,7 +2833,249 @@ def page_ask_assistant() -> None:
             }
         )
         typing_slot.empty()
-        st.rerun()
+        st.rerun(scope="app")
+
+
+def _render_dr_doom_fab(is_dark: bool) -> None:
+    """Render the closed-state floating circular steel DR.DOOM button and speech pill."""
+    t = _theme_tokens()
+    bot_hi = "#DCE7F1" if is_dark else "#F4F8FB"
+    bot_shade = "#8FA6BA" if is_dark else "#C9D8E4"
+    visor_bg = "#070B14" if is_dark else "#0F2233"
+    pill_bg = t["card_bg"]
+    pill_border = t["outline_variant"]
+    pill_fg = t["on_surface"]
+    fab_html = f"""
+    <!DOCTYPE html>
+    <html>
+    <head>
+    <meta charset="utf-8">
+    <style>
+      html, body {{
+        margin: 0;
+        padding: 0;
+        background: transparent;
+        overflow: hidden;
+        font-family: 'Radio Canada Big', -apple-system, BlinkMacSystemFont, sans-serif;
+      }}
+      .wrap {{
+        width: 270px;
+        height: 86px;
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 10px;
+        padding-right: 2px;
+        box-sizing: border-box;
+      }}
+      .pill {{
+        background: {pill_bg};
+        color: {pill_fg};
+        border: 1px solid {pill_border};
+        border-radius: 9999px;
+        padding: 7px 13px;
+        font-size: 12.5px;
+        font-weight: 600;
+        white-space: nowrap;
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+      }}
+      @media (max-width: 640px) {{
+        .pill {{ display: none; }}
+      }}
+      .orb {{
+        position: relative;
+        width: 64px;
+        height: 64px;
+        border-radius: 9999px;
+        background: linear-gradient(160deg, {bot_hi}, {bot_shade});
+        border: 1.5px solid {pill_border};
+        box-shadow: 0 10px 26px rgba(0, 0, 0, 0.34);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        perspective: 360px;
+      }}
+      .head {{
+        position: relative;
+        width: 48px;
+        height: 38px;
+        border-radius: 14px;
+        background: linear-gradient(160deg, {bot_hi}, {bot_shade});
+        box-shadow: inset 0 -3px 0 rgba(0,0,0,0.12);
+        transition: transform 0.12s ease-out;
+      }}
+      .antenna {{
+        position: absolute;
+        left: 50%;
+        top: -11px;
+        width: 3px;
+        height: 12px;
+        margin-left: -1.5px;
+        background: {bot_shade};
+        border-radius: 2px;
+        transform-origin: bottom center;
+        transition: transform 0.35s ease-out;
+      }}
+      .antenna::after {{
+        content: "";
+        position: absolute;
+        left: 50%;
+        top: -5px;
+        width: 8px;
+        height: 8px;
+        margin-left: -4px;
+        border-radius: 50%;
+        background: #22E05A;
+        box-shadow: 0 0 10px #22E05A;
+        animation: glow 2.2s ease-in-out infinite;
+      }}
+      @keyframes glow {{
+        50% {{ box-shadow: 0 0 4px #22E05A; opacity: 0.72; }}
+      }}
+      .visor {{
+        position: absolute;
+        left: 6px;
+        right: 6px;
+        top: 8px;
+        height: 22px;
+        border-radius: 9px;
+        background: {visor_bg};
+        overflow: hidden;
+        transition: transform 0.1s ease-out;
+      }}
+      .eyes {{
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 9px;
+        transition: transform 0.08s ease-out;
+      }}
+      .eye {{
+        width: 8px;
+        height: 10px;
+        border-radius: 50%;
+        background: #22E05A;
+        box-shadow: 0 0 9px #22E05A;
+        transition: transform 0.1s;
+      }}
+      .blink .eye {{ transform: scaleY(0.1); }}
+      @media (prefers-reduced-motion: reduce) {{
+        .head, .visor, .eyes, .antenna {{ transition: none !important; }}
+        .antenna::after {{ animation: none !important; }}
+      }}
+    </style>
+    </head>
+    <body>
+      <div class="wrap">
+        <div class="pill">Who needs help first?</div>
+        <div class="orb">
+          <div class="head" id="fab-head">
+            <div class="antenna" id="fab-ant"></div>
+            <div class="visor" id="fab-visor">
+              <div class="eyes" id="fab-eyes">
+                <div class="eye"></div>
+                <div class="eye"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <script>
+        (function() {{
+          var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          var head = document.getElementById('fab-head');
+          var visor = document.getElementById('fab-visor');
+          var eyes = document.getElementById('fab-eyes');
+          var ant = document.getElementById('fab-ant');
+          if (reduced) return;
+
+          function look(px, py, w, h) {{
+            var r = head.getBoundingClientRect();
+            var offX = 0, offY = 0;
+            try {{
+              if (window.frameElement) {{
+                var fr = window.frameElement.getBoundingClientRect();
+                offX = fr.left;
+                offY = fr.top;
+              }}
+            }} catch (e) {{}}
+            var cx = offX + r.left + r.width / 2;
+            var cy = offY + r.top + r.height / 2;
+            var dx = Math.max(-1, Math.min(1, (px - cx) / (w * 0.45)));
+            var dy = Math.max(-1, Math.min(1, (py - cy) / (h * 0.45)));
+            head.style.transform = 'translate(' + (dx * 3) + 'px,' + (dy * 2) + 'px) rotateY(' + (dx * 20) + 'deg) rotateX(' + (-dy * 15) + 'deg)';
+            visor.style.transform = 'translate(' + (dx * 2.5) + 'px,' + (dy * 1.5) + 'px)';
+            eyes.style.transform = 'translate(' + (dx * 4) + 'px,' + (dy * 3) + 'px)';
+            ant.style.transform = 'rotate(' + (-dx * 14) + 'deg)';
+          }}
+
+          try {{
+            if (window.parent && window.parent.document) {{
+              window.parent.document.addEventListener('pointermove', function(e) {{
+                look(e.clientX, e.clientY, window.parent.innerWidth || 1200, window.parent.innerHeight || 800);
+              }});
+            }}
+          }} catch (e) {{}}
+
+          (function blink() {{
+            setTimeout(function() {{
+              visor.classList.add('blink');
+              setTimeout(function() {{
+                visor.classList.remove('blink');
+                blink();
+              }}, 140);
+            }}, 2600 + Math.random() * 2600);
+          }})();
+        }})();
+      </script>
+    </body>
+    </html>
+    """
+    components.html(fab_html, height=86)
+
+
+def _dismiss_doom_dialog() -> None:
+    """Clear the open state when the user dismisses the floating DR.DOOM dialog."""
+    st.session_state["doom_dialog_open"] = False
+
+
+@st.dialog("DR.DOOM Assistant", width="medium", position="right", on_dismiss=_dismiss_doom_dialog)
+def _show_doom_dialog() -> None:
+    """Open floating DR.DOOM assistant drawer reusing the exact Ask Assistant chat body."""
+    _render_doom_chat_body(key_prefix="dock", include_minimise=True)
+
+
+def render_floating_doom() -> None:
+    """Render the bottom-right floating DR.DOOM launcher and open dialog on every non-chat page."""
+    if "doom_dialog_open" not in st.session_state:
+        st.session_state["doom_dialog_open"] = False
+
+    is_dark = _active_theme_name() == "dark"
+    with st.container():
+        st.markdown('<span class="doom-fab-dock-anchor"></span>', unsafe_allow_html=True)
+        _render_dr_doom_fab(is_dark)
+        if st.button(" ", key="doom_fab_trigger", help="Open DR.DOOM assistant"):
+            st.session_state["doom_dialog_open"] = True
+            st.rerun()
+
+    if st.session_state.get("doom_dialog_open"):
+        _show_doom_dialog()
+
+
+def page_ask_assistant() -> None:
+    """Ask Assistant page matching Stitch ask_assistant (light & dark) with DR.DOOM mascot."""
+    st.session_state["_current_page_name"] = "ask-assistant"
+    st.session_state["doom_dialog_open"] = False
+    _, merged_df, _, _ = load_dashboard_data()
+    _render_sidebar_filters(merged_df)
+
+    # Centered ~760px chat panel
+    with st.container(border=True):
+        st.markdown('<span class="ask-panel-anchor"></span>', unsafe_allow_html=True)
+        _render_doom_chat_body(key_prefix="ask", include_minimise=False)
 
 
 def _load_trust_artifacts():
@@ -3000,6 +3304,7 @@ def main() -> None:
     """Render shared Stitch header, CSS theme variables, and top st.navigation."""
     if "theme" not in st.session_state:
         st.session_state["theme"] = "dark"
+    st.session_state["_current_page_name"] = ""
 
     inject_custom_css()
     render_stitch_header()
@@ -3009,6 +3314,9 @@ def main() -> None:
         position="top",
     )
     pg.run()
+
+    if pg is not PAGE_ASSISTANT and st.session_state.get("_current_page_name") != "ask-assistant":
+        render_floating_doom()
 
 
 if __name__ == "__main__":
