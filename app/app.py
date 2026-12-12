@@ -15,6 +15,7 @@ import joblib
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
+import streamlit.components.v1 as components
 
 # Ensure project root is on sys.path when launched via `streamlit run app/app.py`
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -458,7 +459,7 @@ def inject_custom_css() -> None:
             overflow-x: auto !important;
         }}
         [data-testid="stHorizontalBlock"]:has(.aq-row-mark) {{
-            min-width: 1160px !important;
+            min-width: 1240px !important;
             gap: 0.4rem !important;
             align-items: center !important;
         }}
@@ -468,8 +469,8 @@ def inject_custom_css() -> None:
         }}
         [data-testid="stHorizontalBlock"]:has(.aq-row-mark) .badge {{
             font-size: 12px !important;
-            padding: 0.16rem 0.45rem !important;
-            gap: 0.28rem !important;
+            padding: 0.16rem 0.42rem !important;
+            gap: 0.25rem !important;
             white-space: nowrap !important;
             line-height: 1.2 !important;
         }}
@@ -492,6 +493,75 @@ def inject_custom_css() -> None:
             line-height: 1.35;
             white-space: nowrap;
             color: var(--on-surface);
+        }}
+        .ask-panel-anchor {{
+            display: none !important;
+        }}
+        [data-testid="stVerticalBlock"]:has(.ask-panel-anchor):not(:has([data-testid="stVerticalBlock"] .ask-panel-anchor)) {{
+            max-width: 760px !important;
+            width: 100% !important;
+            margin: 0 auto !important;
+            background-color: var(--card-bg) !important;
+            border-radius: var(--radius-xl) !important;
+            padding: 1.15rem 1.5rem 1.35rem 1.5rem !important;
+            box-shadow: var(--card-shadow) !important;
+        }}
+        .ask-user-bubble {{
+            margin-left: auto;
+            max-width: 78%;
+            background: var(--cyan-accent);
+            color: var(--on-cyan-accent);
+            padding: 0.65rem 0.95rem;
+            border-radius: 18px 18px 4px 18px;
+            font-size: 0.94rem;
+            font-weight: 600;
+            line-height: 1.4;
+        }}
+        .ask-bot-bubble {{
+            max-width: 92%;
+            background: var(--surface-low);
+            border: 1px solid var(--outline-variant);
+            color: var(--on-surface);
+            padding: 0.85rem 1rem;
+            border-radius: 18px 18px 18px 4px;
+            font-size: 0.94rem;
+            line-height: 1.5;
+        }}
+        .ask-result-card {{
+            margin-top: 0.6rem;
+            background: var(--card-bg);
+            border: 1px solid var(--outline-variant);
+            border-radius: var(--radius-md);
+            padding: 0.85rem 1rem;
+        }}
+        .ask-typing-pill {{
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            border-radius: var(--radius-full);
+            background: var(--surface-low);
+            border: 1px solid var(--outline-variant);
+            padding: 0.35rem 0.85rem;
+            font-size: 0.84rem;
+            color: var(--on-surface-variant);
+            margin-top: 0.35rem;
+        }}
+        .ask-dot {{
+            width: 6px;
+            height: 6px;
+            border-radius: 9999px;
+            background: var(--cyan-accent);
+            display: inline-block;
+            animation: askDotBounce 1.1s infinite ease-in-out;
+        }}
+        .ask-dot:nth-child(2) {{ animation-delay: 0.15s; }}
+        .ask-dot:nth-child(3) {{ animation-delay: 0.3s; }}
+        @keyframes askDotBounce {{
+            0%, 80%, 100% {{ transform: translateY(0); opacity: 0.45; }}
+            40% {{ transform: translateY(-4px); opacity: 1; }}
+        }}
+        @media (prefers-reduced-motion: reduce) {{
+            .ask-dot {{ animation: none !important; }}
         }}
         .driver-row {{
             padding: 0.4rem 0;
@@ -520,7 +590,9 @@ def inject_custom_css() -> None:
         }}
         div.stButton > button[kind="primary"],
         div.stButton > button[data-testid="stBaseButton-primary"],
-        button[data-testid="stBaseButton-primary"] {{
+        button[data-testid="stBaseButton-primary"],
+        button[data-testid="stBaseButton-primaryFormSubmit"],
+        [data-testid="stFormSubmitButton"] button[kind="primary"] {{
             background-color: var(--active-pill-bg) !important;
             color: var(--active-pill-fg) !important;
             border: 1px solid var(--active-pill-bg) !important;
@@ -529,7 +601,9 @@ def inject_custom_css() -> None:
         }}
         div.stButton > button[kind="primary"] *,
         div.stButton > button[data-testid="stBaseButton-primary"] *,
-        button[data-testid="stBaseButton-primary"] * {{
+        button[data-testid="stBaseButton-primary"] *,
+        button[data-testid="stBaseButton-primaryFormSubmit"] *,
+        [data-testid="stFormSubmitButton"] button[kind="primary"] * {{
             color: var(--active-pill-fg) !important;
         }}
         div.stButton > button:hover,
@@ -539,7 +613,9 @@ def inject_custom_css() -> None:
         }}
         div.stButton > button[kind="primary"]:hover,
         div.stButton > button[data-testid="stBaseButton-primary"]:hover,
-        button[data-testid="stBaseButton-primary"]:hover {{
+        button[data-testid="stBaseButton-primary"]:hover,
+        button[data-testid="stBaseButton-primaryFormSubmit"]:hover,
+        [data-testid="stFormSubmitButton"] button[kind="primary"]:hover {{
             background-color: var(--active-pill-bg) !important;
             color: var(--active-pill-fg) !important;
             border-color: var(--active-pill-bg) !important;
@@ -780,10 +856,13 @@ def make_risk_gauge(
     title_text: str = "Chance of falling behind",
     height: int = 240,
     value_font_size: int = 32,
+    use_cyan_low: bool = False,
 ) -> go.Figure:
     """Create a Stitch-themed Plotly gauge displaying >99% / <1% at the extremes."""
     t = _theme_tokens()
-    bar_color = COLOR_HIGH if risk_score >= threshold else (COLOR_MEDIUM if risk_score >= 0.05 else COLOR_LOW)
+    low_fill = COLOR_ACCENT if use_cyan_low else COLOR_LOW
+    low_step = "rgba(6, 182, 212, 0.22)" if use_cyan_low else "rgba(34, 197, 94, 0.22)"
+    bar_color = COLOR_HIGH if risk_score >= threshold else (COLOR_MEDIUM if risk_score >= 0.05 else low_fill)
     fig = go.Figure(
         go.Indicator(
             mode="gauge",
@@ -794,7 +873,7 @@ def make_risk_gauge(
                 "bar": {"color": bar_color},
                 "bgcolor": t["surface_low"],
                 "steps": [
-                    {"range": [0, 5], "color": "rgba(34, 197, 94, 0.22)"},
+                    {"range": [0, 5], "color": low_step},
                     {"range": [5, threshold * 100], "color": "rgba(245, 158, 11, 0.22)"},
                     {"range": [threshold * 100, 100], "color": "rgba(239, 68, 68, 0.25)"},
                 ],
@@ -884,10 +963,11 @@ def build_advisor_summary(student_row: pd.Series, raw_row: pd.Series) -> str:
     )
 
 
-def _render_driver_and_action_cards(student_row: pd.Series) -> None:
+def _render_driver_and_action_cards(student_row: pd.Series, use_cyan_only: bool = False) -> None:
     """Render top-3 drivers (with relative bar, no raw numbers) and clean action cards."""
     parsed = parse_drivers_text(str(student_row["top_3_drivers"]))
     max_abs = max((abs(d["value"]) for d in parsed), default=1.0) or 1.0
+    good_color = COLOR_ACCENT if use_cyan_only else COLOR_LOW
 
     st.markdown(f"**{pretty('top_3_drivers')}**")
     rows_html = []
@@ -901,7 +981,7 @@ def _render_driver_and_action_cards(student_row: pd.Series) -> None:
             )
         else:
             direction = "raises risk" if drv["value"] >= 0 else "lowers risk"
-            bar_color = COLOR_HIGH if drv["value"] >= 0 else COLOR_LOW
+            bar_color = COLOR_HIGH if drv["value"] >= 0 else good_color
             pct_width = max(12, int(round(abs(drv["value"]) / max_abs * 100)))
             rows_html.append(
                 '<div class="driver-row">'
@@ -951,95 +1031,282 @@ def _approve_case_entry(case_row: pd.Series, audience: str, message_text: str) -
     st.session_state["approved_cases"] = existing
 
 
+def _chat_outcome_badge(outcome: str) -> str:
+    """Render an Expected result pill for Ask Assistant using cyan (not green) for positive outcomes."""
+    t = _theme_tokens()
+    if outcome == "Quick win":
+        return (
+            f'<span class="badge" style="background:{t["primary_container"]}; color:{t["on_primary_container"]};">'
+            f'<span style="width:8px; height:8px; border-radius:9999px; background:{COLOR_ACCENT}; display:inline-block;"></span>'
+            'Likely to improve</span>'
+        )
+    return _outcome_pill(outcome)
+
+
+def _chat_band_pill(band: str) -> str:
+    """Render a Risk level pill for Ask Assistant using cyan (not green) for Low band."""
+    if band == "Low":
+        t = _theme_tokens()
+        return (
+            f'<span class="badge" style="background:{t["primary_container"]}; color:{t["on_primary_container"]};">'
+            f'<span style="width:8px; height:8px; border-radius:9999px; background:{COLOR_ACCENT}; display:inline-block;"></span>'
+            'Low chance</span>'
+        )
+    return _band_pill(band, suffix=" chance")
+
+
+def _followup_chips_for_result(payload: dict) -> list[str]:
+    """Return contextual follow-up chips for an assistant reply."""
+    tool = payload.get("tool", "help")
+    data = payload.get("data", {})
+    if "error" in payload:
+        return ["Summarise the cohort", "Why is student 5515 at risk?"]
+    if tool == "cohort_summary":
+        return [
+            "Show 5 high-risk students likely to improve",
+            "Why is student 5515 at risk?",
+            "Check fairness across subgroups",
+        ]
+    if tool == "explain_student" and isinstance(data, dict) and "student_id" in data:
+        sid = int(data["student_id"])
+        return [
+            f"What is the plan for student {sid}?",
+            f"What if {sid} attended 90%?",
+            f"Draft a mentor message for student {sid}",
+        ]
+    if tool == "plan_for_student" and isinstance(data, dict) and "student_id" in data:
+        sid = int(data["student_id"])
+        return [
+            f"Draft a mentor message for student {sid}",
+            f"What if {sid} attended 90%?",
+            f"Why is student {sid} at risk?",
+        ]
+    if tool == "draft_message" and isinstance(data, dict) and "student_id" in data:
+        sid = int(data["student_id"])
+        return [
+            f"What is the plan for student {sid}?",
+            f"Why is student {sid} at risk?",
+            "Summarise the cohort",
+        ]
+    if tool == "what_if" and isinstance(data, dict) and "student_id" in data:
+        sid = int(data["student_id"])
+        return [
+            f"What is the plan for student {sid}?",
+            f"Why is student {sid} at risk?",
+        ]
+    if tool == "list_cases":
+        return [
+            "Why is student 5515 at risk?",
+            "What are the model metrics?",
+            "Summarise the cohort",
+        ]
+    if tool == "model_metrics":
+        return ["Check fairness across subgroups", "Summarise the cohort"]
+    if tool == "fairness_summary":
+        return ["What are the model metrics?", "Summarise the cohort"]
+    return ["Summarise the cohort", "Why is student 5515 at risk?"]
+
+
+def _resolve_student_followup(query: str, cur_sid: int | None) -> str:
+    """Attach the active student ID from session state to implicit follow-up questions."""
+    if cur_sid is None:
+        return query
+    if re.search(r"(?:student|id)\s*#?\s*-?\d+|#-?\d+", query, flags=re.IGNORECASE):
+        return query
+    if re.search(r"(?:what\s*if|for|about|explain)\s+\d{2,5}\b", query, flags=re.IGNORECASE):
+        return query
+    ql = query.lower()
+    if any(k in ql for k in ["cohort", "summarise", "summarize", "fairness", "bias", "metric", "accuracy", "recall", "show ", "list ", "weather"]):
+        return query
+    if any(
+        k in ql
+        for k in ["their", "they", "them", "this student", "that student", "attendance", "attended", "study hours", "tutoring", "plan", "draft", "message", "mentor", "parent"]
+    ):
+        return f"{query} (student {cur_sid})"
+    return query
+
+
 def _render_chat_payload(payload: dict, turn_idx: int, threshold: float, raw_df: pd.DataFrame) -> None:
-    """Render structured tool output inside an assistant chat bubble."""
+    """Render structured tool output cards inside an assistant chat reply (cyan palette only)."""
     if "error" in payload:
         return
     tool = payload["tool"]
     data = payload["data"]
+    approved_ids = {int(c["student_id"]) for c in st.session_state.get("approved_cases", [])}
 
-    if tool == "list_cases" and len(data) > 0:
+    if tool == "cohort_summary":
+        st.markdown(
+            f"""
+            <div class="ask-result-card">
+                <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:0.65rem; text-align:center;">
+                    <div>
+                        <div style="font-size:0.76rem; color:var(--on-surface-variant);">High risk</div>
+                        <div style="font-size:1.25rem; font-weight:700; color:{COLOR_HIGH}; font-variant-numeric:tabular-nums;">{data['high_count']:,}</div>
+                    </div>
+                    <div>
+                        <div style="font-size:0.76rem; color:var(--on-surface-variant);">Likely to improve</div>
+                        <div style="font-size:1.25rem; font-weight:700; color:{COLOR_ACCENT}; font-variant-numeric:tabular-nums;">{data['likely_to_improve']:,}</div>
+                    </div>
+                    <div>
+                        <div style="font-size:0.76rem; color:var(--on-surface-variant);">Needs intensive support</div>
+                        <div style="font-size:1.25rem; font-weight:700; color:{COLOR_HIGH}; font-variant-numeric:tabular-nums;">{data['needs_intensive_support']:,}</div>
+                    </div>
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+    elif tool == "list_cases" and len(data) > 0:
         q_show = data[
             ["priority_rank", "student_id", "risk_band", "risk_display", "top_3_drivers", "plan_actions", "risk_before_pct", "risk_after_pct", "plan_outcome"]
         ].copy()
         q_show["top_3_drivers"] = q_show["top_3_drivers"].apply(format_drivers_for_table)
-        q_show["best_plan"] = (
-            q_show["plan_actions"] + " · Risk: " + q_show["risk_before_pct"] + " -> " + q_show["risk_after_pct"]
+        q_show["best_plan"] = q_show.apply(
+            lambda r: format_allowed_plan(str(r["plan_actions"]), str(r["plan_outcome"])) + f" ({r['risk_before_pct']} -> {r['risk_after_pct']})",
+            axis=1,
         )
         q_show["plan_outcome"] = q_show["plan_outcome"].map(lambda v: OUTCOME_DISPLAY.get(v, v))
         q_show = q_show.rename(columns={"risk_display": "risk_score"})[
             ["priority_rank", "student_id", "risk_band", "risk_score", "top_3_drivers", "best_plan", "plan_outcome"]
         ]
         st.dataframe(
-            q_show.style.map(_style_band_cell, subset=["risk_band"]).map(_style_outcome_cell, subset=["plan_outcome"]),
+            q_show,
             use_container_width=True,
             hide_index=True,
             column_config={c: st.column_config.Column(pretty(c)) for c in q_show.columns},
         )
 
     elif tool == "explain_student":
-        c1, c2 = st.columns([1, 1.3])
-        with c1:
-            st.plotly_chart(
-                make_risk_gauge(float(data["risk_score"]), threshold),
-                use_container_width=True,
-                key=f"chat_gauge_{turn_idx}",
-            )
+        sid = int(data["student_id"])
+        with st.container(border=True):
             st.markdown(
-                f'<div style="text-align:center; margin-top:-0.5rem;">{_band_pill(data["risk_band"])}</div>',
+                f'<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.35rem;">'
+                f'<span class="ssr-mono" style="font-weight:700; font-size:1rem;">Student #{sid}</span>'
+                f'{_chat_band_pill(str(data["risk_band"]))}'
+                f'</div>',
                 unsafe_allow_html=True,
             )
-        with c2:
-            _render_driver_and_action_cards(pd.Series(data))
+            c1, c2 = st.columns([0.95, 1.35])
+            with c1:
+                st.plotly_chart(
+                    make_risk_gauge(float(data["risk_score"]), threshold, height=185, value_font_size=24, use_cyan_low=True),
+                    use_container_width=True,
+                    config={"displayModeBar": False},
+                    key=f"chat_gauge_{turn_idx}",
+                )
+            with c2:
+                _render_driver_and_action_cards(pd.Series(data), use_cyan_only=True)
 
     elif tool == "plan_for_student":
-        out_color = COLOR_LOW if data["plan_outcome"] == "Quick win" else COLOR_HIGH
-        st.markdown(
-            f"""
-            <div class="ui-card">
-                <div style="display:flex; justify-content:space-between; align-items:center;">
-                    <span style="font-weight:700;">{data['plan_actions']}</span>
-                    <span style="color:{out_color}; font-size:0.85rem; font-weight:600;">{data['outcome_label']}</span>
-                </div>
-                <div style="font-size:1.15rem; font-weight:700; margin-top:0.25rem;">
-                    Risk: {data['risk_before_pct']} &rarr; {data['risk_after_pct']}
-                </div>
-                <div style="font-size:0.84rem; color:var(--on-surface-variant); margin-top:0.2rem;">{data['plan_changes']}</div>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-        if data.get("approvable") and data.get("case_row") is not None:
-            if st.button("Approve this plan", type="primary", key=f"chat_approve_plan_{turn_idx}"):
-                case_row = data["case_row"]
-                msg_text = draft_outreach(case_row, audience="mentor", raw_row=raw_df.iloc[int(data["student_id"])])
-                _approve_case_entry(case_row, "mentor", msg_text)
-                st.success(f"Approved plan for Student #{data['student_id']}. View in Action Queue.")
+        sid = int(data["student_id"])
+        is_approved = sid in approved_ids
+        with st.container(border=True):
+            st.markdown(
+                f'<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.35rem;">'
+                f'<span class="ssr-mono" style="font-weight:700; font-size:1rem;">Student #{sid}</span>'
+                f'{_chat_outcome_badge(str(data["plan_outcome"]))}'
+                f'</div>',
+                unsafe_allow_html=True,
+            )
+            g1, g2 = st.columns(2)
+            with g1:
+                st.plotly_chart(
+                    make_risk_gauge(float(data["risk_before"]), threshold, title_text="Now", height=160, value_font_size=22, use_cyan_low=True),
+                    use_container_width=True,
+                    config={"displayModeBar": False},
+                    key=f"chat_plan_before_{turn_idx}",
+                )
+            with g2:
+                st.plotly_chart(
+                    make_risk_gauge(float(data["risk_after"]), threshold, title_text="After plan", height=160, value_font_size=22, use_cyan_low=True),
+                    use_container_width=True,
+                    config={"displayModeBar": False},
+                    key=f"chat_plan_after_{turn_idx}",
+                )
+            for line in _build_plan_action_lines(str(data["plan_actions"]), str(data["plan_outcome"])):
+                st.markdown(
+                    f'<div style="display:flex; align-items:center; gap:0.45rem; margin-bottom:0.25rem;">'
+                    f'<span class="material-symbols-outlined" style="font-size:17px; color:var(--cyan-accent);" aria-hidden="true">check_circle</span>'
+                    f'<span style="font-size:0.88rem;">{line}</span>'
+                    f'</div>',
+                    unsafe_allow_html=True,
+                )
+            if data.get("approvable") and data.get("case_row") is not None:
+                if st.button(
+                    "Approved ✓" if is_approved else "Approve this plan",
+                    type="primary",
+                    disabled=is_approved,
+                    key=f"chat_approve_plan_{turn_idx}",
+                    use_container_width=True,
+                ):
+                    case_row = data["case_row"]
+                    msg_text = draft_outreach(case_row, audience="mentor", raw_row=raw_df.iloc[sid])
+                    _approve_case_entry(case_row, "mentor", msg_text)
+                    st.rerun()
+            st.markdown(
+                '<div style="font-size:0.78rem; color:var(--on-surface-variant); text-align:center; margin-top:0.2rem;">'
+                'Model-estimated impact, not a guaranteed outcome.</div>',
+                unsafe_allow_html=True,
+            )
 
     elif tool == "draft_message":
+        sid = int(data["student_id"])
+        is_approved = sid in approved_ids
         st.markdown(
-            f'<div class="ui-card" style="border-left:3px solid var(--cyan-accent);">'
-            f'<div style="font-size:0.8rem; color:var(--on-surface-variant); margin-bottom:0.3rem;">Audience: {data["audience"]}</div>'
-            f'<div>{data["message"]}</div>'
+            f'<div class="ask-result-card" style="border-left:3px solid var(--cyan-accent);">'
+            f'<div style="font-size:0.78rem; color:var(--on-surface-variant); margin-bottom:0.3rem;">Audience: {str(data["audience"]).capitalize()}</div>'
+            f'<div style="font-size:0.9rem;">{data["message"]}</div>'
             f'</div>',
             unsafe_allow_html=True,
         )
         if data.get("approvable") and data.get("case_row") is not None:
-            if st.button("Approve this plan", type="primary", key=f"chat_approve_draft_{turn_idx}"):
+            if st.button(
+                "Approved ✓" if is_approved else "Approve this plan",
+                type="primary",
+                disabled=is_approved,
+                key=f"chat_approve_draft_{turn_idx}",
+                use_container_width=True,
+            ):
                 _approve_case_entry(data["case_row"], data["audience"], data["message"])
-                st.success(f"Approved plan for Student #{data['student_id']}. View in Action Queue.")
+                st.rerun()
 
     elif tool == "what_if":
-        delta_color = COLOR_LOW if data["after_prob"] < data["before_prob"] else COLOR_HIGH
+        delta_color = COLOR_ACCENT if data["after_prob"] < data["before_prob"] else COLOR_HIGH
         st.markdown(
             f"""
-            <div class="ui-card">
-                <div style="font-size:0.85rem; color:var(--on-surface-variant);">Before &rarr; After ({data['applied_text']})</div>
-                <div style="font-size:1.35rem; font-weight:700; margin-top:0.2rem;">
+            <div class="ask-result-card">
+                <div style="font-size:0.82rem; color:var(--on-surface-variant);">Before &rarr; After ({data['applied_text']})</div>
+                <div style="font-size:1.3rem; font-weight:700; margin-top:0.2rem;">
                     {data['before_pct']} ({data['before_band']}) &rarr;
                     <span style="color:{delta_color};">{data['after_pct']} ({data['after_band']})</span>
                 </div>
+                <div style="font-size:0.78rem; color:var(--on-surface-variant); margin-top:0.25rem;">Model-estimated impact, not a guaranteed outcome.</div>
             </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+    elif tool == "model_metrics":
+        tm = data["test"]
+        bm = data["baseline"]
+        st.markdown(
+            f"""
+            <div class="ask-result-card">
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.75rem;">
+                    <div>
+                        <div style="font-size:0.78rem; font-weight:600; color:var(--cyan-accent);">{data['best_model']}</div>
+                        <div style="font-size:0.86rem; margin-top:0.2rem;">Recall: <b>{tm['recall']:.3f}</b> · Precision: <b>{tm['precision']:.3f}</b></div>
+                        <div style="font-size:0.86rem;">F1: <b>{tm['f1']:.3f}</b> · ROC-AUC: <b>{tm['roc_auc']:.3f}</b></div>
+                    </div>
+                    <div>
+                        <div style="font-size:0.78rem; font-weight:600; color:var(--on-surface-variant);">Attendance &lt; 75 baseline</div>
+                        <div style="font-size:0.86rem; margin-top:0.2rem;">Recall: <b>{bm['recall']:.3f}</b> · Precision: <b>{bm['precision']:.3f}</b></div>
+                        <div style="font-size:0.86rem;">F1: <b>{bm['f1']:.3f}</b></div>
+                    </div>
+                </div>
+            </div>
+            <div style="font-size:0.76rem; color:var(--on-surface-variant); margin-top:0.25rem;">Based on the model's test results.</div>
             """,
             unsafe_allow_html=True,
         )
@@ -1892,7 +2159,7 @@ def page_action_queue() -> None:
                     st.session_state["agent_case_select"] = sid
                     st.rerun()
                 st.markdown(
-                    '<div style="border-bottom:1px solid var(--outline-variant); margin:0.35rem 0; opacity:0.5;"></div>',
+                    '<div style="min-width:1240px; border-bottom:1px solid var(--outline-variant); margin:0.35rem 0; opacity:0.5;"></div>',
                     unsafe_allow_html=True,
                 )
 
@@ -2070,17 +2337,228 @@ def page_action_queue() -> None:
                 )
 
 
+def _render_dr_doom_robot(is_dark: bool) -> None:
+    """Render the interactive DR.DOOM mascot (steel head, dark visor, green eyes/antenna) following the cursor."""
+    bot_hi = "#DCE7F1" if is_dark else "#F4F8FB"
+    bot_shade = "#8FA6BA" if is_dark else "#C9D8E4"
+    visor_bg = "#070B14" if is_dark else "#0F2233"
+    html_code = f"""
+    <!DOCTYPE html>
+    <html>
+    <head>
+    <meta charset="utf-8">
+    <style>
+      html, body {{
+        margin: 0;
+        padding: 0;
+        background: transparent;
+        overflow: hidden;
+      }}
+      .stage {{
+        width: 100%;
+        height: 142px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-end;
+        padding-bottom: 4px;
+      }}
+      .botwrap {{
+        width: 120px;
+        perspective: 520px;
+        pointer-events: none;
+      }}
+      .head {{
+        position: relative;
+        width: 112px;
+        height: 88px;
+        margin: 0 auto;
+        border-radius: 34px 34px 28px 28px;
+        background: linear-gradient(160deg, {bot_hi}, {bot_shade});
+        box-shadow: 0 8px 18px rgba(0,0,0,0.24), inset 0 -6px 0 rgba(0,0,0,0.10);
+        transform-style: preserve-3d;
+        transition: transform 0.14s ease-out;
+      }}
+      .ear {{
+        position: absolute;
+        top: 30px;
+        width: 12px;
+        height: 26px;
+        border-radius: 8px;
+        background: #1F6B3A;
+      }}
+      .ear.l {{ left: -9px; }}
+      .ear.r {{ right: -9px; }}
+      .antenna {{
+        position: absolute;
+        left: 50%;
+        top: -24px;
+        width: 4px;
+        height: 26px;
+        margin-left: -2px;
+        background: {bot_shade};
+        border-radius: 2px;
+        transform-origin: bottom center;
+        transition: transform 0.5s ease-out;
+      }}
+      .antenna::after {{
+        content: "";
+        position: absolute;
+        left: 50%;
+        top: -9px;
+        width: 14px;
+        height: 14px;
+        margin-left: -7px;
+        border-radius: 50%;
+        background: #22E05A;
+        box-shadow: 0 0 14px #22E05A;
+        animation: glow 2.2s ease-in-out infinite;
+      }}
+      @keyframes glow {{
+        50% {{ box-shadow: 0 0 4px #22E05A; opacity: 0.7; }}
+      }}
+      .visor {{
+        position: absolute;
+        left: 12px;
+        right: 12px;
+        top: 18px;
+        height: 50px;
+        border-radius: 22px;
+        background: {visor_bg};
+        transition: transform 0.12s ease-out;
+        overflow: hidden;
+      }}
+      .eyes {{
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 20px;
+        transition: transform 0.08s ease-out;
+      }}
+      .eye {{
+        width: 18px;
+        height: 22px;
+        border-radius: 50%;
+        background: #22E05A;
+        box-shadow: 0 0 14px #22E05A;
+        transition: transform 0.12s;
+      }}
+      .blink .eye {{ transform: scaleY(0.08); }}
+      .shoulders {{
+        width: 84px;
+        height: 16px;
+        margin: -4px auto 0;
+        border-radius: 0 0 18px 18px;
+        background: {bot_shade};
+      }}
+      @media (prefers-reduced-motion: reduce) {{
+        .head, .visor, .eyes, .antenna {{ transition: none !important; }}
+        .antenna::after {{ animation: none !important; }}
+      }}
+    </style>
+    </head>
+    <body>
+      <div class="stage">
+        <div class="botwrap" aria-hidden="true">
+          <div class="head" id="head">
+            <div class="antenna" id="antenna"></div>
+            <div class="ear l"></div>
+            <div class="ear r"></div>
+            <div class="visor" id="visor">
+              <div class="eyes" id="eyes">
+                <div class="eye"></div>
+                <div class="eye"></div>
+              </div>
+            </div>
+          </div>
+          <div class="shoulders"></div>
+        </div>
+      </div>
+      <script>
+        (function() {{
+          var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          var head = document.getElementById('head');
+          var visor = document.getElementById('visor');
+          var eyes = document.getElementById('eyes');
+          var ant = document.getElementById('antenna');
+          if (reduced) return;
+
+          function look(px, py, w, h) {{
+            var r = head.getBoundingClientRect();
+            var offX = 0, offY = 0;
+            try {{
+              if (window.frameElement) {{
+                var fr = window.frameElement.getBoundingClientRect();
+                offX = fr.left;
+                offY = fr.top;
+              }}
+            }} catch (e) {{}}
+            var cx = offX + r.left + r.width / 2;
+            var cy = offY + r.top + r.height / 2;
+            var dx = Math.max(-1, Math.min(1, (px - cx) / (w * 0.45)));
+            var dy = Math.max(-1, Math.min(1, (py - cy) / (h * 0.45)));
+            head.style.transform = 'translate(' + (dx * 6) + 'px,' + (dy * 4) + 'px) rotateY(' + (dx * 24) + 'deg) rotateX(' + (-dy * 18) + 'deg) rotateZ(' + (dx * 4) + 'deg)';
+            visor.style.transform = 'translate(' + (dx * 6) + 'px,' + (dy * 3) + 'px)';
+            eyes.style.transform = 'translate(' + (dx * 9) + 'px,' + (dy * 7) + 'px)';
+            ant.style.transform = 'rotate(' + (-dx * 14) + 'deg)';
+          }}
+
+          try {{
+            if (window.parent && window.parent.document) {{
+              window.parent.document.addEventListener('pointermove', function(e) {{
+                look(e.clientX, e.clientY, window.parent.innerWidth || 1200, window.parent.innerHeight || 800);
+              }});
+            }}
+          }} catch (e) {{}}
+
+          window.addEventListener('pointermove', function(e) {{
+            var offX = 0, offY = 0;
+            try {{
+              if (window.frameElement) {{
+                var fr = window.frameElement.getBoundingClientRect();
+                offX = fr.left;
+                offY = fr.top;
+              }}
+            }} catch (err) {{}}
+            look(offX + e.clientX, offY + e.clientY, window.innerWidth || 600, window.innerHeight || 200);
+          }});
+
+          (function blink() {{
+            setTimeout(function() {{
+              visor.classList.add('blink');
+              setTimeout(function() {{
+                visor.classList.remove('blink');
+                blink();
+              }}, 140);
+            }}, 2400 + Math.random() * 2600);
+          }})();
+        }})();
+      </script>
+    </body>
+    </html>
+    """
+    components.html(html_code, height=146)
+
+
+ASK_STARTER_QUESTIONS = [
+    "Summarise the cohort",
+    "Why is student 5515 at risk?",
+    "What is the plan for student 5515?",
+    "Draft a mentor message for student 1101",
+]
+
+
 def page_ask_assistant() -> None:
-    """Ask Assistant page: tool-routed chat interface reusing src/chat_agent.py."""
+    """Ask Assistant page matching Stitch ask_assistant (light & dark) with DR.DOOM mascot."""
     model, metrics = load_model_and_metrics()
     threshold = float(metrics["chosen_threshold"])
     raw_df, merged_df, _, fairness_df = load_dashboard_data()
     _render_sidebar_filters(merged_df)
-
-    _page_header(
-        "Ask Assistant",
-        "Advisor approves every action. Ask in plain English about the cohort, a student, a plan, or a what-if.",
-    )
+    queue_df = load_case_queue()
+    t = _theme_tokens()
+    is_dark = _active_theme_name() == "dark"
 
     chat_ctx = {
         "model": model,
@@ -2089,40 +2567,144 @@ def page_ask_assistant() -> None:
         "raw_df": raw_df,
         "recs_df": merged_df,
         "fairness_df": fairness_df,
-        "queue_df": load_case_queue(),
+        "queue_df": queue_df,
     }
 
     if "chat_history" not in st.session_state:
         st.session_state["chat_history"] = []
     if "approved_cases" not in st.session_state:
         st.session_state["approved_cases"] = []
+    if "chat_current_student" not in st.session_state:
+        st.session_state["chat_current_student"] = None
 
-    for turn_idx, msg in enumerate(st.session_state["chat_history"]):
-        with st.chat_message(msg["role"]):
-            st.write(msg["content"])
-            if msg["role"] == "assistant" and "payload" in msg:
-                _render_chat_payload(
-                    msg["payload"],
-                    turn_idx=turn_idx,
-                    threshold=threshold,
-                    raw_df=raw_df,
+    intensive_count = int((queue_df["plan_outcome"] == "Needs intensive support").sum())
+
+    # Centered ~760px chat panel
+    with st.container(border=True):
+        st.markdown('<span class="ask-panel-anchor"></span>', unsafe_allow_html=True)
+
+        # DR.DOOM robot + bold green name (the only green parts on the page)
+        _render_dr_doom_robot(is_dark)
+        st.markdown(
+            f'<div style="text-align:center; font-family:var(--font-display); font-size:1.35rem; font-weight:800; '
+            f'color:{t["risk_low_text"]}; letter-spacing:0.03em; margin-top:-0.25rem; margin-bottom:0.65rem;">DR.DOOM</div>',
+            unsafe_allow_html=True,
+        )
+
+        # Opening message + subline + caveat
+        st.markdown(
+            f"""
+            <div style="text-align:center; margin-bottom:1rem;">
+                <div style="font-family:var(--font-display); font-size:1.55rem; font-weight:700; line-height:1.25; color:var(--on-surface);">
+                    {intensive_count:,} students need intensive support right now.
+                </div>
+                <div style="font-size:1rem; color:var(--on-surface-variant); margin-top:0.25rem;">
+                    Where shall we start?
+                </div>
+                <div style="font-size:0.8rem; color:var(--on-surface-variant); margin-top:0.35rem;">
+                    Risk is based on exam scores, an early warning sign of dropout.
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+        # 4 starter cards in a 2x2 grid
+        clicked_starter = None
+        sr1_c1, sr1_c2 = st.columns(2, gap="small")
+        sr2_c1, sr2_c2 = st.columns(2, gap="small")
+        for col_obj, idx, q_text in [
+            (sr1_c1, 0, ASK_STARTER_QUESTIONS[0]),
+            (sr1_c2, 1, ASK_STARTER_QUESTIONS[1]),
+            (sr2_c1, 2, ASK_STARTER_QUESTIONS[2]),
+            (sr2_c2, 3, ASK_STARTER_QUESTIONS[3]),
+        ]:
+            if col_obj.button(q_text, key=f"ask_starter_{idx}", use_container_width=True):
+                clicked_starter = q_text
+
+        st.markdown(
+            '<div style="border-bottom:1px solid var(--outline-variant); margin:0.85rem 0;"></div>',
+            unsafe_allow_html=True,
+        )
+
+        # Conversation history (persists across page navigation)
+        clicked_followup = None
+        for turn_idx, msg in enumerate(st.session_state["chat_history"]):
+            if msg["role"] == "user":
+                safe_txt = str(msg["content"]).replace("<", "&lt;").replace(">", "&gt;")
+                st.markdown(
+                    f'<div style="display:flex; justify-content:flex-end; margin-bottom:0.65rem;">'
+                    f'<div class="ask-user-bubble">{safe_txt}</div></div>',
+                    unsafe_allow_html=True,
                 )
-                st.caption(
-                    f"Router: {msg.get('router_used', 'rule-based')} · "
-                    "If LLM routing is used, it only interprets the question and never sees student data or writes numbers."
+            else:
+                safe_ans = str(msg["content"]).replace("<", "&lt;").replace(">", "&gt;").replace("\n", "<br>")
+                st.markdown(
+                    f'<div style="display:flex; justify-content:flex-start; margin-bottom:0.35rem;">'
+                    f'<div class="ask-bot-bubble">{safe_ans}</div></div>',
+                    unsafe_allow_html=True,
                 )
+                if "payload" in msg:
+                    _render_chat_payload(
+                        msg["payload"],
+                        turn_idx=turn_idx,
+                        threshold=threshold,
+                        raw_df=raw_df,
+                    )
+                    chips = _followup_chips_for_result(msg["payload"])
+                    if chips:
+                        f_cols = st.columns(len(chips), gap="small")
+                        for c_idx, chip_txt in enumerate(chips):
+                            if f_cols[c_idx].button(
+                                chip_txt,
+                                key=f"ask_fu_{turn_idx}_{c_idx}",
+                                type="secondary",
+                                use_container_width=True,
+                            ):
+                                clicked_followup = chip_txt
+                st.markdown('<div style="height:0.55rem;"></div>', unsafe_allow_html=True)
 
-    prompt_text = st.chat_input("Ask about a student, plan, cohort summary, fairness, or what-if...")
-    ex_cols = st.columns(4)
-    clicked_example = None
-    for idx, ex_q in enumerate(EXAMPLE_QUESTIONS):
-        if ex_cols[idx].button(ex_q, key=f"chat_ex_{idx}", use_container_width=True):
-            clicked_example = ex_q
+        typing_slot = st.empty()
 
-    user_query = prompt_text or clicked_example
-    if user_query:
-        resp = ask_agent(user_query, chat_ctx, use_llm=has_llm_api_key())
-        st.session_state["chat_history"].append({"role": "user", "content": user_query})
+        # Bottom input + Send button + Footer
+        st.markdown(
+            '<div style="border-top:1px solid var(--outline-variant); margin:0.45rem 0 0.75rem 0;"></div>',
+            unsafe_allow_html=True,
+        )
+        with st.form(key="ask_chat_form", clear_on_submit=True):
+            in_col, send_col = st.columns([5.8, 1.0], gap="small", vertical_alignment="center")
+            with in_col:
+                typed_q = st.text_input(
+                    "Ask about a student or the cohort",
+                    placeholder="Ask about a student or the cohort",
+                    label_visibility="collapsed",
+                    key="ask_text_input",
+                )
+            with send_col:
+                submitted = st.form_submit_button("Send", type="primary", use_container_width=True)
+
+        st.markdown(
+            '<div style="text-align:center; font-size:0.78rem; color:var(--on-surface-variant); margin-top:0.15rem;">'
+            'Answers come from your data. You approve every action.</div>',
+            unsafe_allow_html=True,
+        )
+
+    pending_query = clicked_starter or clicked_followup or (typed_q.strip() if submitted and typed_q.strip() else None)
+    if pending_query:
+        resolved_query = _resolve_student_followup(pending_query, st.session_state.get("chat_current_student"))
+        typing_slot.markdown(
+            '<div class="ask-typing-pill">'
+            '<span style="display:inline-flex; gap:4px;" aria-hidden="true">'
+            '<span class="ask-dot"></span><span class="ask-dot"></span><span class="ask-dot"></span>'
+            '</span><span>Reading student data</span></div>',
+            unsafe_allow_html=True,
+        )
+        resp = ask_agent(resolved_query, chat_ctx, use_llm=has_llm_api_key())
+        res_data = resp["result"].get("data", {})
+        if isinstance(res_data, dict) and "student_id" in res_data and "error" not in resp["result"]:
+            st.session_state["chat_current_student"] = int(res_data["student_id"])
+
+        st.session_state["chat_history"].append({"role": "user", "content": pending_query})
         st.session_state["chat_history"].append(
             {
                 "role": "assistant",
@@ -2131,6 +2713,7 @@ def page_ask_assistant() -> None:
                 "router_used": resp["router_used"],
             }
         )
+        typing_slot.empty()
         st.rerun()
 
 

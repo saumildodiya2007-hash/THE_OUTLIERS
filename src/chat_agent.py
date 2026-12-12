@@ -37,16 +37,27 @@ SENSITIVE_TERMS = {
     "male",
     "female",
     "boy",
+    "boys",
     "girl",
+    "girls",
+    "sex",
     "income",
     "family income",
+    "low income",
+    "high income",
     "rich",
     "poor",
+    "wealthy",
     "school type",
     "public school",
     "private school",
+    "distance",
     "distance from home",
+    "far from school",
+    "near school",
     "parental education",
+    "parent education",
+    "parents education",
 }
 
 FEATURE_LABELS = {
@@ -220,20 +231,28 @@ def _validate_student_id(ctx: dict, student_id: int | None) -> int | None:
     """Validate that student_id is within the dataset index range."""
     if student_id is None:
         return None
-    sid = int(student_id)
+    try:
+        sid = int(student_id)
+    except (TypeError, ValueError):
+        return None
     if 0 <= sid < len(ctx["raw_df"]):
         return sid
     return None
+
+
+def _unknown_student_error(tool_name: str, student_id) -> dict:
+    """Return a clean user-facing error dict when a student ID does not exist."""
+    return {
+        "tool": tool_name,
+        "error": f"I could not find student {student_id}. Check the number and try again.",
+    }
 
 
 def explain_student(ctx: dict, student_id: int) -> dict:
     """Return risk level, score, plain-English main factors, and recommended actions."""
     sid = _validate_student_id(ctx, student_id)
     if sid is None:
-        return {
-            "tool": "explain_student",
-            "error": f"Student ID {student_id} was not found (valid range: 0 to {len(ctx['raw_df']) - 1}).",
-        }
+        return _unknown_student_error("explain_student", student_id)
 
     rec = ctx["recs_df"].iloc[sid]
     raw = ctx["raw_df"].iloc[sid]
@@ -258,10 +277,7 @@ def plan_for_student(ctx: dict, student_id: int) -> dict:
     """Return the simulated top-2 intervention plan and expected outcome for a student."""
     sid = _validate_student_id(ctx, student_id)
     if sid is None:
-        return {
-            "tool": "plan_for_student",
-            "error": f"Student ID {student_id} was not found (valid range: 0 to {len(ctx['raw_df']) - 1}).",
-        }
+        return _unknown_student_error("plan_for_student", student_id)
 
     queue_match = ctx["queue_df"][ctx["queue_df"]["student_id"] == sid]
     if queue_match.empty:
@@ -311,10 +327,7 @@ def draft_message(ctx: dict, student_id: int, audience: str = "mentor") -> dict:
     """Draft an outreach message for mentor, student, or parent using code templates."""
     sid = _validate_student_id(ctx, student_id)
     if sid is None:
-        return {
-            "tool": "draft_message",
-            "error": f"Student ID {student_id} was not found (valid range: 0 to {len(ctx['raw_df']) - 1}).",
-        }
+        return _unknown_student_error("draft_message", student_id)
 
     aud = audience.lower() if audience and audience.lower() in {"mentor", "student", "parent"} else "mentor"
     queue_match = ctx["queue_df"][ctx["queue_df"]["student_id"] == sid]
@@ -360,18 +373,37 @@ def what_if(ctx: dict, student_id: int, changes: dict) -> dict:
     """Simulate actionable what-if changes (Attendance, Hours_Studied, Tutoring_Sessions only)."""
     sid = _validate_student_id(ctx, student_id)
     if sid is None:
-        return {
-            "tool": "what_if",
-            "error": f"Student ID {student_id} was not found (valid range: 0 to {len(ctx['raw_df']) - 1}).",
-        }
+        return _unknown_student_error("what_if", student_id)
 
     clean_changes = {}
     bounds = {"Attendance": (60, 100), "Hours_Studied": (1, 44), "Tutoring_Sessions": (0, 8)}
     for k, v in (changes or {}).items():
         if k not in ALLOWED_WHATIF_KEYS:
-            return help_tool(out_of_scope=True)
+            return help_tool(out_of_scope=True, sensitive=True)
+        try:
+            raw_num = int(v)
+        except (TypeError, ValueError):
+            return {
+                "tool": "what_if",
+                "error": f"Please enter a whole number for {_pretty_feature(k).lower()}.",
+            }
+        if k == "Attendance" and (raw_num < 0 or raw_num > 100):
+            return {
+                "tool": "what_if",
+                "error": f"Attendance must be between 0% and 100% (you entered {raw_num}%). Please try a realistic value.",
+            }
+        if k == "Hours_Studied" and (raw_num < 0 or raw_num > 168):
+            return {
+                "tool": "what_if",
+                "error": f"Study hours must be between 0 and 168 hours per week (you entered {raw_num}). Please try a realistic value.",
+            }
+        if k == "Tutoring_Sessions" and (raw_num < 0 or raw_num > 30):
+            return {
+                "tool": "what_if",
+                "error": f"Tutoring sessions must be 0 or more (you entered {raw_num}). Please try a realistic value.",
+            }
         lo, hi = bounds[k]
-        clean_changes[k] = max(lo, min(hi, int(v)))
+        clean_changes[k] = max(lo, min(hi, raw_num))
 
     if not clean_changes:
         return {
@@ -445,12 +477,13 @@ def fairness_summary(ctx: dict) -> dict:
     }
 
 
-def help_tool(out_of_scope: bool = False) -> dict:
+def help_tool(out_of_scope: bool = False, sensitive: bool = False) -> dict:
     """Return capability overview and 4 example questions."""
     return {
         "tool": "help",
         "data": {
             "out_of_scope": out_of_scope,
+            "sensitive": sensitive,
             "examples": EXAMPLE_QUESTIONS,
         },
     }
@@ -460,35 +493,42 @@ def help_tool(out_of_scope: bool = False) -> dict:
 # ROUTERS (RULE-BASED + OPTIONAL LLM JSON ROUTER)
 # ----------------------------------------------------------------------
 def _extract_student_id(text: str) -> int | None:
-    """Extract student ID from patterns like 'student 5515', '#5515', or 'id 5515'."""
-    match = re.search(r"(?:student|id)\s*#?\s*(\d+)|#(\d+)", text, flags=re.IGNORECASE)
+    """Extract student ID from patterns like 'student 5515', '#5515', 'id 5515', or 'what if 5515'."""
+    match = re.search(r"(?:student|id)\s*#?\s*(-?\d+)|#(-?\d+)", text, flags=re.IGNORECASE)
     if match:
         return int(match.group(1) or match.group(2))
+    fallback = re.search(r"(?:what\s*if|for|about|explain)\s+(\d{2,5})\b", text, flags=re.IGNORECASE)
+    if fallback:
+        return int(fallback.group(1))
     return None
 
 
 def _extract_whatif_changes(text: str) -> dict:
     """Parse Attendance, Hours_Studied, and Tutoring_Sessions numbers from a what-if question."""
+    cleaned = re.sub(r"(?:student|id)\s*#?\s*-?\d+|#-?\d+", " ", text, flags=re.IGNORECASE)
+    cleaned = re.sub(r"(?:what\s*if|for|about|explain)\s+\d{2,5}\b", " ", cleaned, flags=re.IGNORECASE)
+
     changes = {}
     att_m = re.search(
-        r"attendance\s*(?:to|at|=|of)?\s*(\d+)|(\d+)\s*%?\s*attendance",
-        text,
+        r"(?:attendance|attended)\s*(?:to|at|=|of|is|was)?\s*(-?\d+)\s*%?|(-?\d+)\s*%\s*(?:attendance|attended)|(-?\d+)\s+attendance\b",
+        cleaned,
         flags=re.IGNORECASE,
     )
     if att_m:
-        changes["Attendance"] = int(att_m.group(1) or att_m.group(2))
+        val = att_m.group(1) or att_m.group(2) or att_m.group(3)
+        changes["Attendance"] = int(val)
 
     hrs_m = re.search(
-        r"(?:study\s*hours?|hours?\s*studied|hours?)\s*(?:to|at|=|of)?\s*(\d+)|(\d+)\s*(?:study\s*hours?|hrs?)",
-        text,
+        r"(?:study\s*hours?|hours?\s*studied|hours?)\s*(?:to|at|=|of|is)?\s*(-?\d+)|(-?\d+)\s*(?:study\s*hours?|hrs?)",
+        cleaned,
         flags=re.IGNORECASE,
     )
     if hrs_m:
         changes["Hours_Studied"] = int(hrs_m.group(1) or hrs_m.group(2))
 
     tut_m = re.search(
-        r"tutoring(?:\s*sessions?)?\s*(?:to|at|=|of)?\s*(\d+)|(\d+)\s*tutoring",
-        text,
+        r"tutoring(?:\s*sessions?)?\s*(?:to|at|=|of|is)?\s*(-?\d+)|(-?\d+)\s*tutoring",
+        cleaned,
         flags=re.IGNORECASE,
     )
     if tut_m:
@@ -508,7 +548,7 @@ def route_question(text: str) -> dict:
 
     # Reject attempts to target or decide using protected / non-actionable attributes
     if any(re.search(rf"\b{re.escape(term)}\b", ql) for term in SENSITIVE_TERMS):
-        return {"tool": "help", "args": {"out_of_scope": True}}
+        return {"tool": "help", "args": {"out_of_scope": True, "sensitive": True}}
 
     sid = _extract_student_id(q)
     changes = _extract_whatif_changes(q)
@@ -536,8 +576,13 @@ def route_question(text: str) -> dict:
     if sid is not None and any(k in ql for k in ["plan", "recommend", "intervention", "action", "suggest"]):
         return {"tool": "plan_for_student", "args": {"student_id": sid}}
 
-    # Student explanation queries
-    if sid is not None and any(k in ql for k in ["why", "explain", "factor", "driver", "risk", "detail", "about"]):
+    # Student explanation / profile queries
+    if sid is not None and any(
+        k in ql for k in ["why", "explain", "factor", "driver", "risk", "detail", "about", "attendance", "study hours", "tutoring", "profile"]
+    ):
+        return {"tool": "explain_student", "args": {"student_id": sid}}
+
+    if sid is not None and re.search(r"(?:student|id)\s*#?\s*-?\d+|#-?\d+", ql):
         return {"tool": "explain_student", "args": {"student_id": sid}}
 
     # Model metrics
@@ -597,7 +642,13 @@ def _validate_llm_route(parsed: dict, original_text: str) -> dict | None:
         return {"tool": tool, "args": {}}
 
     if tool == "help":
-        return {"tool": "help", "args": {"out_of_scope": bool(args.get("out_of_scope", False))}}
+        return {
+            "tool": "help",
+            "args": {
+                "out_of_scope": bool(args.get("out_of_scope", False)),
+                "sensitive": bool(args.get("sensitive", False)),
+            },
+        }
 
     if tool == "list_cases":
         band = args.get("band") if args.get("band") in {None, "High", "Medium"} else None
@@ -638,7 +689,7 @@ def route_with_llm(text: str) -> tuple[dict, str]:
     ql = text.lower()
     if not any(k in ql for k in ["fairness", "bias", "subgroup", "gap"]):
         if any(re.search(rf"\b{re.escape(term)}\b", ql) for term in SENSITIVE_TERMS):
-            return {"tool": "help", "args": {"out_of_scope": True}}, "rule-based"
+            return {"tool": "help", "args": {"out_of_scope": True, "sensitive": True}}, "rule-based"
 
     scrubbed = _scrub_question_for_llm(text)
     prompt = (
@@ -727,7 +778,10 @@ def execute_tool(ctx: dict, call: dict) -> dict:
         return model_metrics(ctx)
     if tool == "fairness_summary":
         return fairness_summary(ctx)
-    return help_tool(out_of_scope=bool(args.get("out_of_scope", False)))
+    return help_tool(
+        out_of_scope=bool(args.get("out_of_scope", False)),
+        sensitive=bool(args.get("sensitive", False)),
+    )
 
 
 def answer(tool_result: dict) -> str:
@@ -816,14 +870,25 @@ def answer(tool_result: dict) -> str:
         return (
             "Out-of-fold subgroup fairness across all 6,607 students: "
             + "; ".join(parts)
-            + ". Protected attributes never drive intervention recommendations."
+            + ". Gender, family income, school type, distance from home and parental education never drive recommendations; learning disability only triggers special-education support."
         )
 
     examples = "\n".join(f"- {q}" for q in data["examples"])
-    prefix = "I only recommend actions based on actionable factors.\n\n" if data.get("out_of_scope") else ""
+    if data.get("sensitive"):
+        return (
+            "I only recommend actions based on actionable factors. Gender, family income, school type, "
+            "distance from home and parental education never drive recommendations.\n\n"
+            f"Try asking:\n{examples}"
+        )
+    if data.get("out_of_scope"):
+        return (
+            "That's outside what I can help with. I can summarise the cohort, explain a student's risk, "
+            "show a plan, or draft a message.\n\n"
+            f"Try asking:\n{examples}"
+        )
     return (
-        f"{prefix}I can summarise the cohort, list priority cases, explain a student's main factors, "
-        f"simulate intervention plans or what-if changes, draft outreach messages, and report model or fairness metrics.\n"
+        "I can summarise the cohort, list priority cases, explain a student's main factors, "
+        "simulate intervention plans or what-if changes, draft outreach messages, and report model or fairness metrics.\n"
         f"Try asking:\n{examples}"
     )
 
