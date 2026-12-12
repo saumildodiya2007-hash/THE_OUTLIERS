@@ -29,6 +29,7 @@ from src.agent import (
     simulate_interventions,
     sort_case_queue,
 )
+from src.chat_agent import EXAMPLE_QUESTIONS, ask_agent
 from src.features import clean_data, load_raw_data
 from src.interventions import ACTIONABLE_DRIVERS
 from src.train import predict_from_raw
@@ -521,8 +522,8 @@ def main():
     k3.metric("Medium Risk %", f"{pct_med:.1f}%")
     k4.metric("Avg Risk Score", f"{avg_risk:.1f}%")
 
-    tab_students, tab_detail, tab_agent, tab_model = st.tabs(
-        ["Students", "Student Detail & What-If", "Agent Console", "Model & Fairness"]
+    tab_students, tab_detail, tab_agent, tab_model, tab_chat = st.tabs(
+        ["Students", "Student Detail & What-If", "Agent Console", "Model & Fairness", "Ask the Agent"]
     )
 
     # ------------------------------------------------------------------
@@ -932,6 +933,191 @@ def main():
 
         with st.expander("5-Fold Stratified CV Comparison (Training Split)", expanded=False):
             st.dataframe(pd.DataFrame(metrics["cv_results"]), use_container_width=True, hide_index=True)
+
+    # ------------------------------------------------------------------
+    # TAB 5: ASK THE AGENT
+    # ------------------------------------------------------------------
+    with tab_chat:
+        st.subheader("Ask the Agent")
+        st.caption("Advisor approves every action. Ask in plain English about the cohort, a student, a plan, or a what-if.")
+
+        chat_ctx = {
+            "model": model,
+            "metrics": metrics,
+            "threshold": threshold,
+            "raw_df": raw_df,
+            "recs_df": merged_df,
+            "fairness_df": fairness_df,
+            "queue_df": load_case_queue(),
+        }
+
+        if "chat_history" not in st.session_state:
+            st.session_state["chat_history"] = []
+        if "approved_cases" not in st.session_state:
+            st.session_state["approved_cases"] = []
+
+        for turn_idx, msg in enumerate(st.session_state["chat_history"]):
+            with st.chat_message(msg["role"]):
+                st.write(msg["content"])
+                if msg["role"] == "assistant" and "payload" in msg:
+                    _render_chat_payload(
+                        msg["payload"],
+                        turn_idx=turn_idx,
+                        threshold=threshold,
+                        raw_df=raw_df,
+                    )
+                    st.caption(
+                        f"Router: {msg.get('router_used', 'rule-based')} · "
+                        "If LLM routing is used, it only interprets the question and never sees student data or writes numbers."
+                    )
+
+        prompt_text = st.chat_input("Ask about a student, plan, cohort summary, fairness, or what-if...")
+        ex_cols = st.columns(4)
+        clicked_example = None
+        for idx, ex_q in enumerate(EXAMPLE_QUESTIONS):
+            if ex_cols[idx].button(ex_q, key=f"chat_ex_{idx}", use_container_width=True):
+                clicked_example = ex_q
+
+        user_query = prompt_text or clicked_example
+        if user_query:
+            resp = ask_agent(user_query, chat_ctx, use_llm=has_llm_api_key())
+            st.session_state["chat_history"].append({"role": "user", "content": user_query})
+            st.session_state["chat_history"].append(
+                {
+                    "role": "assistant",
+                    "content": resp["answer_text"],
+                    "payload": resp["result"],
+                    "router_used": resp["router_used"],
+                }
+            )
+            st.rerun()
+
+
+def _approve_case_entry(case_row: pd.Series, audience: str, message_text: str) -> None:
+    """Write an approved case into the shared st.session_state['approved_cases'] list."""
+    entry = {
+        "priority_rank": int(case_row["priority_rank"]),
+        "student_id": int(case_row["student_id"]),
+        "risk_band": str(case_row["risk_band"]),
+        "risk_before": float(case_row["risk_before"]),
+        "risk_after": float(case_row["risk_after"]),
+        "log_odds": float(case_row["log_odds"]),
+        "log_odds_after": float(case_row["log_odds_after"]),
+        "log_odds_drop": float(case_row["log_odds_drop"]),
+        "plan_actions": str(case_row["plan_actions"]),
+        "plan_outcome": str(case_row["plan_outcome"]),
+        "audience": audience,
+        "outreach_message": message_text,
+    }
+    existing = [c for c in st.session_state.get("approved_cases", []) if c["student_id"] != entry["student_id"]]
+    existing.append(entry)
+    st.session_state["approved_cases"] = existing
+
+
+def _render_chat_payload(payload: dict, turn_idx: int, threshold: float, raw_df: pd.DataFrame) -> None:
+    """Render structured tool output inside an assistant chat bubble."""
+    if "error" in payload:
+        return
+    tool = payload["tool"]
+    data = payload["data"]
+
+    if tool == "list_cases" and len(data) > 0:
+        q_show = data[
+            ["priority_rank", "student_id", "risk_band", "risk_display", "top_3_drivers", "plan_actions", "risk_before_pct", "risk_after_pct", "plan_outcome"]
+        ].copy()
+        q_show["top_3_drivers"] = q_show["top_3_drivers"].apply(format_drivers_for_table)
+        q_show["best_plan"] = (
+            q_show["plan_actions"] + " · Risk: " + q_show["risk_before_pct"] + " -> " + q_show["risk_after_pct"]
+        )
+        q_show["plan_outcome"] = q_show["plan_outcome"].map(lambda v: OUTCOME_DISPLAY.get(v, v))
+        q_show = q_show.rename(columns={"risk_display": "risk_score"})[
+            ["priority_rank", "student_id", "risk_band", "risk_score", "top_3_drivers", "best_plan", "plan_outcome"]
+        ]
+        st.dataframe(
+            q_show.style.map(_style_band_cell, subset=["risk_band"]).map(_style_outcome_cell, subset=["plan_outcome"]),
+            use_container_width=True,
+            hide_index=True,
+            column_config={c: st.column_config.Column(pretty(c)) for c in q_show.columns},
+        )
+
+    elif tool == "explain_student":
+        c1, c2 = st.columns([1, 1.3])
+        with c1:
+            st.plotly_chart(
+                make_risk_gauge(float(data["risk_score"]), threshold),
+                use_container_width=True,
+                key=f"chat_gauge_{turn_idx}",
+            )
+            st.markdown(
+                f'<div style="text-align:center; margin-top:-0.5rem;">{_band_pill(data["risk_band"])}</div>',
+                unsafe_allow_html=True,
+            )
+        with c2:
+            _render_driver_and_action_cards(pd.Series(data))
+
+    elif tool == "plan_for_student":
+        out_color = COLOR_LOW if data["plan_outcome"] == "Quick win" else COLOR_HIGH
+        st.markdown(
+            f"""
+            <div class="ui-card">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                    <span style="font-weight:700;">{data['plan_actions']}</span>
+                    <span style="color:{out_color}; font-size:0.85rem; font-weight:600;">{data['outcome_label']}</span>
+                </div>
+                <div style="font-size:1.15rem; font-weight:700; margin-top:0.25rem;">
+                    Risk: {data['risk_before_pct']} &rarr; {data['risk_after_pct']}
+                </div>
+                <div style="font-size:0.84rem; color:{COLOR_MUTED}; margin-top:0.2rem;">{data['plan_changes']}</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        if data.get("approvable") and data.get("case_row") is not None:
+            if st.button("Approve this plan", type="primary", key=f"chat_approve_plan_{turn_idx}"):
+                case_row = data["case_row"]
+                msg_text = draft_outreach(case_row, audience="mentor", raw_row=raw_df.iloc[int(data["student_id"])])
+                _approve_case_entry(case_row, "mentor", msg_text)
+                st.success(f"Approved plan for Student #{data['student_id']}. View in Agent Console.")
+
+    elif tool == "draft_message":
+        st.markdown(
+            f'<div class="ui-card" style="border-left:3px solid {COLOR_ACCENT};">'
+            f'<div style="font-size:0.8rem; color:{COLOR_MUTED}; margin-bottom:0.3rem;">Audience: {data["audience"]}</div>'
+            f'<div>{data["message"]}</div>'
+            f'</div>',
+            unsafe_allow_html=True,
+        )
+        if data.get("approvable") and data.get("case_row") is not None:
+            if st.button("Approve this plan", type="primary", key=f"chat_approve_draft_{turn_idx}"):
+                _approve_case_entry(data["case_row"], data["audience"], data["message"])
+                st.success(f"Approved plan for Student #{data['student_id']}. View in Agent Console.")
+
+    elif tool == "what_if":
+        delta_color = COLOR_LOW if data["after_prob"] < data["before_prob"] else COLOR_HIGH
+        st.markdown(
+            f"""
+            <div class="ui-card">
+                <div style="font-size:0.85rem; color:{COLOR_MUTED};">Before &rarr; After ({data['applied_text']})</div>
+                <div style="font-size:1.35rem; font-weight:700; margin-top:0.2rem;">
+                    {data['before_pct']} ({data['before_band']}) &rarr;
+                    <span style="color:{delta_color};">{data['after_pct']} ({data['after_band']})</span>
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+    elif tool == "fairness_summary":
+        fair_disp = data.copy()
+        fair_disp["attribute"] = fair_disp["attribute"].apply(pretty)
+        for col in ["recall", "precision", "flag_rate"]:
+            fair_disp[col] = fair_disp[col].round(4)
+        st.dataframe(
+            fair_disp,
+            use_container_width=True,
+            hide_index=True,
+            column_config={c: st.column_config.Column(pretty(c)) for c in fair_disp.columns},
+        )
 
 
 if __name__ == "__main__":
