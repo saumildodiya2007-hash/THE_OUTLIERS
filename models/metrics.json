@@ -1,0 +1,206 @@
+{
+  "best_model": "LogisticRegression",
+  "feature_set": "B_engineered",
+  "features": [
+    "Hours_Studied",
+    "Attendance",
+    "Parental_Involvement",
+    "Access_to_Resources",
+    "Extracurricular_Activities",
+    "Sleep_Hours",
+    "Previous_Scores",
+    "Motivation_Level",
+    "Internet_Access",
+    "Tutoring_Sessions",
+    "Family_Income",
+    "Teacher_Quality",
+    "School_Type",
+    "Peer_Influence",
+    "Physical_Activity",
+    "Learning_Disabilities",
+    "Parental_Education_Level",
+    "Distance_from_Home",
+    "Gender",
+    "low_attendance",
+    "study_efficiency",
+    "effort_index",
+    "attendance_x_hours",
+    "home_support_index",
+    "resource_index",
+    "has_tutoring",
+    "prev_score_band",
+    "risk_flag_count"
+  ],
+  "calibrated": false,
+  "chosen_threshold": 0.71,
+  "threshold_tuning_oof": {
+    "best_f1": {
+      "threshold": 0.71,
+      "f1": 0.9636048526863085,
+      "recall": 0.9577950043066322,
+      "precision": 0.969485614646905
+    },
+    "best_recall_85": {
+      "threshold": 0.9,
+      "f1": 0.9263157894736842,
+      "recall": 0.8716623600344531,
+      "precision": 0.98828125
+    }
+  },
+  "cv_results": [
+    {
+      "feature_set": "A_raw",
+      "model": "LogisticRegression",
+      "recall_mean": 0.9974137931034482,
+      "recall_std": 0.0021116290886061787,
+      "precision_mean": 0.8975990296874035,
+      "precision_std": 0.023317464710401407,
+      "f1_mean": 0.9447078037378807,
+      "f1_std": 0.012486598975698584,
+      "roc_auc_mean": 0.9972396247527382,
+      "roc_auc_std": 0.002082388836698728,
+      "pr_auc_mean": 0.9836659417583412,
+      "pr_auc_std": 0.015003735014589839
+    },
+    {
+      "feature_set": "A_raw",
+      "model": "RandomForest",
+      "recall_mean": 0.9018240343347639,
+      "recall_std": 0.010170468828846469,
+      "precision_mean": 0.7337087309432787,
+      "precision_std": 0.03458024715373241,
+      "f1_mean": 0.8087122952452731,
+      "f1_std": 0.02240943255165384,
+      "roc_auc_mean": 0.9725634464567336,
+      "roc_auc_std": 0.005947292250620139,
+      "pr_auc_mean": 0.9137118407080344,
+      "pr_auc_std": 0.022658795202712436
+    },
+    {
+      "feature_set": "A_raw",
+      "model": "XGBoost",
+      "recall_mean": 0.9405801391149918,
+      "recall_std": 0.015700226864209386,
+      "precision_mean": 0.8019732628412578,
+      "precision_std": 0.03252155518082399,
+      "f1_mean": 0.8653180809396271,
+      "f1_std": 0.019287054377665563,
+      "roc_auc_mean": 0.9858802267666761,
+      "roc_auc_std": 0.004992608234119085,
+      "pr_auc_mean": 0.9522158006406396,
+      "pr_auc_std": 0.020177911748011618
+    },
+    {
+      "feature_set": "A_raw",
+      "model": "LightGBM",
+      "recall_mean": 0.915591238715406,
+      "recall_std": 0.023382357335344613,
+      "precision_mean": 0.8239916474187847,
+      "precision_std": 0.028674984917717274,
+      "f1_mean": 0.8668546893125573,
+      "f1_std": 0.01596179369394136,
+      "roc_auc_mean": 0.9837721778985653,
+      "roc_auc_std": 0.005248026497124581,
+      "pr_auc_mean": 0.9459884502298547,
+      "pr_auc_std": 0.021151698610811207
+    },
+    {
+      "feature_set": "B_engineered",
+      "model": "LogisticRegression",
+      "recall_mean": 0.9939692171081841,
+      "recall_std": 0.0043971636712158675,
+      "precision_mean": 0.9133641865413458,
+      "precision_std": 0.019684773861146185,
+      "f1_mean": 0.9518697773337716,
+      "f1_std": 0.011721767317599838,
+      "roc_auc_mean": 0.997193708959399,
+      "roc_auc_std": 0.0020998157675141274,
+      "pr_auc_mean": 0.9833776769729831,
+      "pr_auc_std": 0.015247856824264541
+    },
+    {
+      "feature_set": "B_engineered",
+      "model": "RandomForest",
+      "recall_mean": 0.9328178185585319,
+      "recall_std": 0.014053156895029083,
+      "precision_mean": 0.7218045134148026,
+      "precision_std": 0.03297198177549463,
+      "f1_mean": 0.8132965026911471,
+      "f1_std": 0.019997085133893457,
+      "roc_auc_mean": 0.9724406748835712,
+      "roc_auc_std": 0.004533979482734404,
+      "pr_auc_mean": 0.9131543597953105,
+      "pr_auc_std": 0.01965704803986828
+    },
+    {
+      "feature_set": "B_engineered",
+      "model": "XGBoost",
+      "recall_mean": 0.9534889743969217,
+      "recall_std": 0.008787798207247824,
+      "precision_mean": 0.8324338364839233,
+      "precision_std": 0.021602042073163616,
+      "f1_mean": 0.8886103943019117,
+      "f1_std": 0.00986266717650231,
+      "roc_auc_mean": 0.989232537205595,
+      "roc_auc_std": 0.0030382097723152543,
+      "pr_auc_mean": 0.9615528907049194,
+      "pr_auc_std": 0.014770356435377783
+    },
+    {
+      "feature_set": "B_engineered",
+      "model": "LightGBM",
+      "recall_mean": 0.9379828326180256,
+      "recall_std": 0.016942556665146078,
+      "precision_mean": 0.8476908623135297,
+      "precision_std": 0.025211081372819775,
+      "f1_mean": 0.8902110355564166,
+      "f1_std": 0.013248867858945673,
+      "roc_auc_mean": 0.9884956850997317,
+      "roc_auc_std": 0.0034607074045070914,
+      "pr_auc_mean": 0.9596690346355976,
+      "pr_auc_std": 0.016078835037776924
+    }
+  ],
+  "test_metrics": {
+    "recall": 0.9656357388316151,
+    "precision": 0.9756944444444444,
+    "f1": 0.9706390328151986,
+    "confusion_matrix": [
+      [
+        1024,
+        7
+      ],
+      [
+        10,
+        281
+      ]
+    ],
+    "roc_auc": 0.9983401161918666,
+    "pr_auc": 0.9874719741879707
+  },
+  "test_brier_score": 0.013960629241624813,
+  "oof_brier_raw": 0.01693833364468952,
+  "oof_brier_calibrated": 0.01693833364468952,
+  "trivial_baseline_test": {
+    "recall": 0.8075601374570447,
+    "precision": 0.49266247379454925,
+    "f1": 0.6119791666666666,
+    "confusion_matrix": [
+      [
+        789,
+        242
+      ],
+      [
+        56,
+        235
+      ]
+    ]
+  },
+  "regression_view_test": {
+    "r2": 0.6504512156374778,
+    "mae": 0.8194632216652836,
+    "flagged_count": 324,
+    "flagged_true_risk_share": 0.8425925925925926,
+    "flagged_recall": 0.9381443298969072
+  }
+}
