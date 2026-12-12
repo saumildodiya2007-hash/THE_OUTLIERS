@@ -19,6 +19,15 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+from src.agent import (
+    build_case_queue,
+    draft_outreach,
+    format_risk_pct,
+    has_llm_api_key,
+    rewrite_with_llm,
+    simulate_interventions,
+    sort_case_queue,
+)
 from src.features import clean_data, load_raw_data
 from src.interventions import ACTIONABLE_DRIVERS
 from src.train import predict_from_raw
@@ -51,6 +60,35 @@ def load_dashboard_data():
     for col in ["School_Type", "Learning_Disabilities", "Gender"]:
         merged[col] = raw_df[col].values
     return raw_df, merged, shap_df, fairness_df
+
+
+@st.cache_data
+def load_case_queue():
+    """Build and cache the prioritised High + Medium case queue with simulated plans."""
+    model, metrics = load_model_and_metrics()
+    raw_df, merged_df, _, _ = load_dashboard_data()
+    return build_case_queue(raw_df, merged_df, model=model, threshold=float(metrics["chosen_threshold"]))
+
+
+def make_simulation_bar_chart(risk_before: float, risk_after: float, plan_label: str) -> go.Figure:
+    """Create a compact before/after bar chart for the simulated top-2 intervention plan."""
+    fig = go.Figure(
+        go.Bar(
+            x=["Current Risk", f"After Plan ({plan_label})"],
+            y=[round(risk_before * 100, 1), round(risk_after * 100, 1)],
+            marker_color=["#dc2626", "#16a34a"],
+            text=[format_risk_pct(risk_before), format_risk_pct(risk_after)],
+            textposition="auto",
+        )
+    )
+    fig.update_layout(
+        title="Simulated Risk Reduction (Top-2 Action Plan)",
+        yaxis_title="Risk Score (%)",
+        yaxis_range=[0, 105],
+        height=260,
+        margin=dict(l=20, r=20, t=40, b=20),
+    )
+    return fig
 
 
 def make_risk_gauge(risk_score: float, threshold: float = 0.71) -> go.Figure:
@@ -160,7 +198,9 @@ def main():
         & merged_df["Learning_Disabilities"].isin(selected_ld)
     ].sort_values("risk_score", ascending=False)
 
-    tab_cohort, tab_model = st.tabs(["Student Risk & Interventions", "Model and Fairness"])
+    tab_cohort, tab_agent, tab_model = st.tabs(
+        ["Student Risk & Interventions", "Agent Console", "Model and Fairness"]
+    )
 
     with tab_cohort:
         # KPI cards
@@ -188,74 +228,247 @@ def main():
 
         if total_n == 0:
             st.warning("No students match the current sidebar filters.")
-            return
+        else:
+            # Student detail view
+            st.divider()
+            st.subheader("Student Detail & Intervention Plan")
+            selected_id = st.selectbox(
+                "Select Student ID",
+                options=filtered["student_id"].tolist(),
+                index=0,
+            )
+            student_row = filtered[filtered["student_id"] == selected_id].iloc[0]
+            raw_row = raw_df.iloc[int(selected_id)]
+            shap_row = shap_df.iloc[int(selected_id)]
 
-        # Student detail view
-        st.divider()
-        st.subheader("Student Detail & Intervention Plan")
-        selected_id = st.selectbox(
-            "Select Student ID",
-            options=filtered["student_id"].tolist(),
-            index=0,
+            left, right = st.columns([1, 1.3])
+            with left:
+                st.plotly_chart(make_risk_gauge(float(student_row["risk_score"]), threshold), use_container_width=True)
+                st.markdown(f"**Recommended Actions:** {student_row['recommended_actions']}")
+            with right:
+                st.plotly_chart(make_shap_bar_chart(shap_row), use_container_width=True)
+
+            st.markdown("**Advisor Summary**")
+            st.write(build_advisor_summary(student_row, raw_row))
+
+            # What-if simulator (actionable inputs only)
+            st.divider()
+            st.subheader("What-If Intervention Simulator (Actionable Inputs Only)")
+            w1, w2, w3 = st.columns(3)
+            with w1:
+                new_att = st.slider("Attendance (%)", 60, 100, int(raw_row["Attendance"]))
+                new_hours = st.slider("Hours Studied / Week", 1, 44, int(raw_row["Hours_Studied"]))
+            with w2:
+                new_tut = st.slider("Tutoring Sessions", 0, 8, int(raw_row["Tutoring_Sessions"]))
+                new_mot = st.selectbox(
+                    "Motivation Level",
+                    ["Low", "Medium", "High"],
+                    index=["Low", "Medium", "High"].index(str(raw_row["Motivation_Level"])),
+                )
+            with w3:
+                new_res = st.selectbox(
+                    "Access to Resources",
+                    ["Low", "Medium", "High"],
+                    index=["Low", "Medium", "High"].index(str(raw_row["Access_to_Resources"])),
+                )
+                new_par = st.selectbox(
+                    "Parental Involvement",
+                    ["Low", "Medium", "High"],
+                    index=["Low", "Medium", "High"].index(str(raw_row["Parental_Involvement"])),
+                )
+
+            whatif_df = pd.DataFrame([raw_row.copy()])
+            whatif_df["Attendance"] = new_att
+            whatif_df["Hours_Studied"] = new_hours
+            whatif_df["Tutoring_Sessions"] = new_tut
+            whatif_df["Motivation_Level"] = new_mot
+            whatif_df["Access_to_Resources"] = new_res
+            whatif_df["Parental_Involvement"] = new_par
+
+            after_pred = predict_from_raw(whatif_df, model=model, threshold=threshold).iloc[0]
+
+            b1, b2 = st.columns(2)
+            b1.metric(
+                "Before (Risk Score / Band)",
+                f"{format_risk_pct(float(student_row['risk_score']))} ({student_row['risk_band']})",
+            )
+            b2.metric(
+                "After What-If (Risk Score / Band)",
+                f"{format_risk_pct(float(after_pred['risk_score']))} ({after_pred['risk_band']})",
+                delta=f"{(after_pred['risk_score'] - student_row['risk_score'])*100:+.1f}%",
+                delta_color="inverse",
+            )
+            st.caption("Model-estimated impact based on patterns in the data, not a guaranteed outcome.")
+
+    with tab_agent:
+        st.subheader("Agent Console")
+        st.caption("Human-in-the-loop: advisor approves every action")
+
+        queue_df = load_case_queue()
+        intensive_count = int((queue_df["plan_outcome"] == "Needs intensive support").sum())
+        quick_win_count = int((queue_df["plan_outcome"] == "Quick win").sum())
+
+        s1, s2, s3 = st.columns(3)
+        s1.metric("Total Queued (High + Medium)", f"{len(queue_df):,}")
+        s2.metric("Quick Wins", f"{quick_win_count:,}")
+        s3.metric("Needs Intensive Support", f"{intensive_count:,}")
+
+        ctrl_sort, ctrl_limit = st.columns([1.2, 1])
+        with ctrl_sort:
+            sort_mode = st.selectbox(
+                "Sort by",
+                options=["Quick wins first", "Highest risk", "Needs intensive support"],
+                index=0,
+                key="agent_sort_mode",
+            )
+        sorted_queue = sort_case_queue(queue_df, sort_mode)
+        max_cases = len(sorted_queue)
+        show_options = [n for n in [50, 100, 250, 500] if n < max_cases] + [max_cases]
+        with ctrl_limit:
+            show_n = st.selectbox(
+                "Cases to display",
+                options=show_options,
+                index=0,
+                format_func=lambda x: f"All ({x})" if x == max_cases else f"Top {x}",
+                key="agent_queue_limit",
+            )
+
+        queue_view = sorted_queue.head(show_n)
+
+        st.caption(
+            "Quick win = the plan brings the student below the High cutoff (71%) "
+            "or the Medium cutoff (5%) in the model's estimate."
         )
-        student_row = filtered[filtered["student_id"] == selected_id].iloc[0]
-        raw_row = raw_df.iloc[int(selected_id)]
-        shap_row = shap_df.iloc[int(selected_id)]
-
-        left, right = st.columns([1, 1.3])
-        with left:
-            st.plotly_chart(make_risk_gauge(float(student_row["risk_score"]), threshold), use_container_width=True)
-            st.markdown(f"**Recommended Actions:** {student_row['recommended_actions']}")
-        with right:
-            st.plotly_chart(make_shap_bar_chart(shap_row), use_container_width=True)
-
-        st.markdown("**Advisor Summary**")
-        st.write(build_advisor_summary(student_row, raw_row))
-
-        # What-if simulator (actionable inputs only)
-        st.divider()
-        st.subheader("What-If Intervention Simulator (Actionable Inputs Only)")
-        w1, w2, w3 = st.columns(3)
-        with w1:
-            new_att = st.slider("Attendance (%)", 60, 100, int(raw_row["Attendance"]))
-            new_hours = st.slider("Hours Studied / Week", 1, 44, int(raw_row["Hours_Studied"]))
-        with w2:
-            new_tut = st.slider("Tutoring Sessions", 0, 8, int(raw_row["Tutoring_Sessions"]))
-            new_mot = st.selectbox(
-                "Motivation Level",
-                ["Low", "Medium", "High"],
-                index=["Low", "Medium", "High"].index(str(raw_row["Motivation_Level"])),
-            )
-        with w3:
-            new_res = st.selectbox(
-                "Access to Resources",
-                ["Low", "Medium", "High"],
-                index=["Low", "Medium", "High"].index(str(raw_row["Access_to_Resources"])),
-            )
-            new_par = st.selectbox(
-                "Parental Involvement",
-                ["Low", "Medium", "High"],
-                index=["Low", "Medium", "High"].index(str(raw_row["Parental_Involvement"])),
-            )
-
-        whatif_df = pd.DataFrame([raw_row.copy()])
-        whatif_df["Attendance"] = new_att
-        whatif_df["Hours_Studied"] = new_hours
-        whatif_df["Tutoring_Sessions"] = new_tut
-        whatif_df["Motivation_Level"] = new_mot
-        whatif_df["Access_to_Resources"] = new_res
-        whatif_df["Parental_Involvement"] = new_par
-
-        after_pred = predict_from_raw(whatif_df, model=model, threshold=threshold).iloc[0]
-
-        b1, b2 = st.columns(2)
-        b1.metric("Before (Risk Score / Band)", f"{student_row['risk_score']*100:.1f}% ({student_row['risk_band']})")
-        b2.metric(
-            "After What-If (Risk Score / Band)",
-            f"{after_pred['risk_score']*100:.1f}% ({after_pred['risk_band']})",
-            delta=f"{(after_pred['risk_score'] - student_row['risk_score'])*100:+.1f}%",
-            delta_color="inverse",
+        q_cols = [
+            "priority_rank",
+            "student_id",
+            "risk_band",
+            "risk_display",
+            "top_3_drivers",
+            "best_plan",
+            "plan_outcome",
+        ]
+        st.dataframe(
+            queue_view[q_cols].rename(columns={"risk_display": "risk"}),
+            use_container_width=True,
+            height=280,
+            hide_index=True,
         )
+
+        st.divider()
+        sel_col, aud_col = st.columns([1, 1])
+        with sel_col:
+            case_id = st.selectbox(
+                "Select Case Student ID",
+                options=queue_view["student_id"].tolist(),
+                index=0,
+                key="agent_case_select",
+            )
+        with aud_col:
+            audience = st.selectbox(
+                "Outreach Audience",
+                options=["mentor", "student", "parent"],
+                index=0,
+                key="agent_audience_select",
+            )
+
+        case_row = sorted_queue[sorted_queue["student_id"] == case_id].iloc[0]
+        case_raw = raw_df.iloc[int(case_id)]
+        sims = simulate_interventions(case_raw, model=model, threshold=threshold)
+
+        sim_left, sim_right = st.columns([1, 1.2])
+        with sim_left:
+            st.plotly_chart(
+                make_simulation_bar_chart(
+                    float(case_row["risk_before"]),
+                    float(case_row["risk_after"]),
+                    str(case_row["plan_actions"]),
+                ),
+                use_container_width=True,
+            )
+        with sim_right:
+            st.markdown(f"**Top-2 Plan:** {case_row['plan_actions']}")
+            st.markdown(f"**Risk:** {case_row['risk_before_pct']} -> {case_row['risk_after_pct']}")
+            st.markdown(f"**Plan Outcome:** {case_row['plan_outcome']}")
+            st.markdown(f"**Simulated Changes:** {case_row['plan_changes']}")
+            if sims:
+                sim_table = pd.DataFrame(sims)[["action", "change", "risk_before", "risk_after", "risk_drop"]].copy()
+                sim_table["risk_before"] = sim_table["risk_before"].apply(format_risk_pct)
+                sim_table["risk_after"] = sim_table["risk_after"].apply(format_risk_pct)
+                sim_table["risk_drop"] = sim_table["risk_drop"].round(2)
+                st.dataframe(sim_table, use_container_width=True, hide_index=True)
+            else:
+                st.info("No risky actionable levers found for single-step simulation.")
+        st.caption("Model-estimated impact based on patterns in the data, not a guaranteed outcome.")
+
+        st.divider()
+        st.markdown("**Drafted Outreach Message**")
+        msg_key = f"draft_{case_id}_{audience}"
+        if msg_key not in st.session_state:
+            st.session_state[msg_key] = draft_outreach(case_row, audience=audience, raw_row=case_raw)
+
+        draft_text = st.text_area(
+            "Message (editable before approval)",
+            value=st.session_state[msg_key],
+            height=130,
+            key=f"textarea_{msg_key}",
+        )
+        st.session_state[msg_key] = draft_text
+
+        key_available = has_llm_api_key()
+        btn1, btn2 = st.columns(2)
+        with btn1:
+            if st.button(
+                "Improve wording with AI",
+                disabled=not key_available,
+                help="Requires OPENAI_API_KEY or GEMINI_API_KEY in st.secrets or env" if not key_available else None,
+            ):
+                st.session_state[msg_key] = rewrite_with_llm(draft_text)
+                st.rerun()
+        with btn2:
+            if "approved_cases" not in st.session_state:
+                st.session_state["approved_cases"] = []
+            if st.button("Approve plan"):
+                approved_entry = {
+                    "priority_rank": int(case_row["priority_rank"]),
+                    "student_id": int(case_id),
+                    "risk_band": str(case_row["risk_band"]),
+                    "risk_before": float(case_row["risk_before"]),
+                    "risk_after": float(case_row["risk_after"]),
+                    "log_odds": float(case_row["log_odds"]),
+                    "log_odds_after": float(case_row["log_odds_after"]),
+                    "log_odds_drop": float(case_row["log_odds_drop"]),
+                    "plan_actions": str(case_row["plan_actions"]),
+                    "plan_outcome": str(case_row["plan_outcome"]),
+                    "audience": audience,
+                    "outreach_message": draft_text,
+                }
+                existing = [c for c in st.session_state["approved_cases"] if c["student_id"] != int(case_id)]
+                existing.append(approved_entry)
+                st.session_state["approved_cases"] = existing
+                st.success(f"Approved plan for Student #{int(case_id)}.")
+
+        if st.session_state.get("approved_cases"):
+            st.markdown("**Approved Cases**")
+            approved_df = pd.DataFrame(st.session_state["approved_cases"])
+            approved_view_cols = [
+                "priority_rank",
+                "student_id",
+                "risk_band",
+                "risk_before",
+                "risk_after",
+                "plan_actions",
+                "plan_outcome",
+                "audience",
+                "outreach_message",
+            ]
+            st.dataframe(approved_df[approved_view_cols], use_container_width=True, hide_index=True)
+            st.download_button(
+                label="Download Approved Cases (CSV)",
+                data=approved_df.to_csv(index=False).encode("utf-8"),
+                file_name="approved_intervention_cases.csv",
+                mime="text/csv",
+            )
 
     with tab_model:
         st.subheader("Test Set Performance vs. Trivial Baseline")
