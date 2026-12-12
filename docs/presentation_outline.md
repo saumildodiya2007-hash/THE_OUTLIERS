@@ -48,10 +48,11 @@
 - OOF Fairness Check: `Gender` recall gap = `0.0012`; `School_Type` recall gap = `0.0038`; ablation without SES drops recall `0.994 -> 0.951`.
 - *Speaker Notes:* Show that we separate *prediction* (where socioeconomic context helps catch vulnerable students) from *intervention* (strictly actionable academic support).
 
-### Slide 9: Live Streamlit Dashboard Demo
-- Cohort filters (`Risk Band`, `School Type`, `Learning Disabilities`), KPI cards, and downloadable CSV.
-- Student detail view: Plotly risk gauge, grouped SHAP bar chart, advisor summary, and **What-If simulator**.
-- *Speaker Notes:* Transition to the 3-minute live demo (`docs/demo_script.md`).
+### Slide 9: Live Streamlit Dashboard & Agent Console Demo
+- Four clean tabs: **Students**, **Student Detail & What-If**, **Agent Console**, and **Model & Fairness**.
+- **Students & Detail:** Risk gauge with `Risk level` pill, `Main factors` shown with relative `"raises risk"` / `"context only"` bars, and a live What-If simulator.
+- **Agent Console:** Prioritised queue (`Priority`, `Student`, `Risk level`, `Risk`, `Main factors`, `Suggested plan`, `Expected result`) highlighting **Likely to improve** (`1,808`) vs **Needs intensive support** (`232`), plus human-in-the-loop outreach drafting and plan approval.
+- *Speaker Notes:* Transition to the 3-minute live demo (`docs/demo_script.md`). Note that raw CSV exports preserve `plan_outcome = "Quick win"` while the UI displays "Likely to improve".
 
 ### Slide 10: Limitations & Next Steps
 - **Limitations:** Proxy target (`Exam_Score < 65`), the dataset's relationships are close to linear, so scores are very high and may not transfer to messier real-world data, class-balanced risk score (not a calibrated real-world probability), unvalidated intervention rules.

@@ -14,7 +14,8 @@ data/StudentPerformanceFactors.csv
   └─> src/features.py        (cap Exam_Score at 100, ordinal/binary encoding, 10 engineered features)
         └─> src/train.py     (80/20 stratified split, 5-fold CV, Pipeline + LogisticRegression, OOF threshold=0.71)
               └─> src/interventions.py  (SHAP LinearExplainer -> grouped raw drivers -> rule-based actions + fairness)
-                    └─> app/app.py      (Streamlit dashboard: cohort filters, risk gauge, SHAP chart, what-if simulator)
+                    └─> src/agent.py    (simulated plans, prioritised case queue, outreach drafting)
+                          └─> app/app.py  (Streamlit dashboard: Students, Student Detail & What-If, Agent Console, Model & Fairness)
 ```
 
 ---
@@ -34,6 +35,7 @@ doomsday/
     features.py                     # cleaning, encoding, engineered features, ColumnUpperClipper
     train.py                        # training, CV, threshold tuning, predict_from_raw()
     interventions.py                # grouped SHAP, actionable rules, OOF fairness, ablation
+    agent.py                        # simulated interventions, prioritised queue, outreach drafting
   models/
     best_model.joblib               # saved sklearn Pipeline (clipper -> median imputer -> scaler -> LogisticRegression)
     metrics.json                    # CV, test, baseline, calibration, and regression metrics
@@ -42,7 +44,7 @@ doomsday/
     student_recommendations.csv     # full-cohort risk scores, bands, drivers, and actions
     fairness_oof.csv                # out-of-fold fairness metrics by subgroup
   app/
-    app.py                          # Streamlit dashboard
+    app.py                          # Streamlit dashboard (4 tabs; render-time display labels & Agent Console)
   docs/
     presentation_outline.md         # 10-slide hackathon pitch outline + speaker notes
     demo_script.md                  # 3-minute live demo script
@@ -76,6 +78,15 @@ python src/interventions.py
 # Launch the Streamlit dashboard
 streamlit run app/app.py
 ```
+
+---
+
+## Dashboard Overview (`app/app.py`)
+The Streamlit UI presents 4 KPI cards (`Total Students`, `High Risk %`, `Medium Risk %`, `Avg Risk Score`), collapsed sidebar filters (`Risk level`, `School type`, `Learning disability`), and 4 tabs:
+1. **Students:** Prioritised student table (`Student`, `Risk`, `Risk level`, `Main factors`, `Recommended actions`) with CSV export (raw column names preserved in CSV).
+2. **Student Detail & What-If:** Risk gauge and `Risk level` pill, `Main factors` with relative `"raises risk"` / `"context only"` indicators (no raw SHAP numbers on screen), actionable recommendation cards, and a live What-If simulator.
+3. **Agent Console:** Human-in-the-loop advisor workflow (`Priority`, `Student`, `Risk level`, `Risk`, `Main factors`, `Suggested plan`, `Expected result`) comparing **Likely to improve** (`1,808` cases; raw `plan_outcome = "Quick win"` in code/CSV) vs **Needs intensive support** (`232` cases), simulated before/after risk impact, audience-specific outreach drafting (`mentor`, `student`, `parent`), and plan approval with CSV export.
+4. **Model & Fairness:** Side-by-side test metrics vs. the `Attendance < 75` baseline, out-of-fold fairness table, and 5-fold CV comparison.
 
 ---
 

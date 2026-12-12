@@ -7,32 +7,31 @@
    ```powershell
    .venv\Scripts\streamlit.exe run app/app.py
    ```
-3. Keep the browser open on the **Student Risk & Interventions** tab.
+3. Keep the browser open on the **Students** tab (collapsed sidebar filters on the left).
 
 ---
 
-### Minute 0:00 – 0:45 | Framing & Cohort Overview
-- **Point to the top banner:**
+### Minute 0:00 – 0:40 | Framing & Cohort Overview (`Students` Tab)
+- **Point to the subtle proxy note under the hero title:**
   > *"First, we are transparent about our target: there is no dropout column in this dataset, so we use `Exam_Score < 65` as an early academic risk proxy."*
-- **Point to the KPI cards & Sidebar:**
-  > *"Across 6,607 students, 21.8% are High Risk (`>= 0.71`) and 9.1% are Medium Risk (`0.05–0.71`). Advisors can filter by Risk Band, School Type, or Learning Disabilities and export the prioritised CSV for outreach."*
+- **Point to the 4 KPI cards & `Students` table:**
+  > *"Across 6,607 students, 21.8% are High risk (`>= 0.71`) and 9.1% are Medium risk (`0.05–0.71`). The table ranks students by `Risk` with plain-English `Risk level`, `Main factors`, and `Recommended actions`, and advisors can filter in the sidebar or download the filtered CSV."*
 
-### Minute 0:45 – 1:45 | Student Detail & Grouped SHAP (`Student #1`)
-- **Action:** Keep **Student `#1`** selected (top of the sorted High-Risk list, `Risk Score = 100.0%`, `High` band).
-- **Point to the Gauge & Grouped SHAP Bar Chart:**
-  > *"Student #1 is flagged at 100% risk. Instead of showing raw composite feature names, we aggregate SHAP values back to plain-English drivers: `Attendance (+11.52)`, `Hours_Studied (+4.42)`, and `Parental_Involvement (+3.87)`."*
-- **Point to Recommended Actions & Advisor Summary:**
-  > *"Because all three are actionable and in risky ranges, the agent recommends: Attendance counselling/mentor, Study-skills coaching, and a Parent-teacher meeting—with a ready-to-send advisor summary."*
+### Minute 0:40 – 1:30 | Detail & What-If (`Student Detail & What-If` Tab)
+- **Action:** Click **Student Detail & What-If** and select **Student `#1`** (or **Student `#14`** for a Medium-risk example).
+- **Point to the Gauge, `Main factors`, and `Recommended actions`:**
+  > *"Instead of exposing raw SHAP numbers or composite feature names, `Main factors` shows plain-English drivers with relative 'raises risk' bars—and marks background attributes like `Family income` as 'context only' so they never trigger actions."*
+- **Move the What-If sliders (`Attendance`, `Study hours`):**
+  > *"When we raise `Attendance` to 85% and `Study hours` to 22/week for a Medium-risk student like `#14`, `predict_from_raw` re-runs the pipeline live and shows the Before → After risk drop."*
 
-### Minute 1:45 – 2:30 | Live What-If Intervention Simulator (`Student #14`)
-- **Action:** Filter or select **Student `#14`** (Medium Risk, `Risk Score = 6.8%`, `Attendance` and `Hours_Studied` driving risk, plus `Family_Income` labeled `context, not actionable`).
-- **Move the sliders:**
-  1. Increase **Attendance (%)** from its current value up to `85%`.
-  2. Increase **Hours Studied / Week** up to `22`.
-- **Point to the Before/After Metric:**
-  > *"Notice how `Family_Income` is marked as context-only and never triggers an action. When we simulate improving attendance to 85% and study hours to 22/week, `predict_from_raw` re-runs the full pipeline live and drops Student #14 from Medium Risk into Low Risk."*
+### Minute 1:30 – 2:30 | Human-in-the-Loop Action (`Agent Console` Tab)
+- **Action:** Click the **Agent Console** tab (note the *"Human-in-the-loop: advisor approves every action"* badge).
+- **Point to the `Likely to improve` (`1,808`) vs `Needs intensive support` (`232`) cards and queue table:**
+  > *"The queue defaults to 'Likely to improve first'—showing `Priority`, `Student`, `Risk level`, `Risk`, `Main factors`, `Suggested plan`, and `Expected result`. For Student `#5295`, the top-2 plan brings risk from `>99% -> <1%`."*
+- **Action:** Select **Student `#5295`**, switch `Outreach Audience` (`mentor`, `student`, `parent`), and click **Approve plan**:
+  > *"The agent drafts an audience-appropriate message strictly from that student's own plan actions—never mentioning risk scores or sensitive attributes—and the advisor approves every plan before exporting the approved CSV."*
 
-### Minute 2:30 – 3:00 | Model & Fairness Tab
-- **Action:** Click the **"Model and Fairness"** tab.
-- **Point to the Comparison & Fairness Tables:**
-  > *"Our Logistic Regression pipeline achieves 96.6% recall and 97.6% precision on the held-out test set—cutting false alarms from 242 (simple `Attendance < 75` rule) down to just 7. And our out-of-fold fairness check shows virtually zero recall gap across Gender (`0.0012`) and School Type (`0.0038`). Thank you!"*
+### Minute 2:30 – 3:00 | Credibility & Guardrails (`Model & Fairness` Tab)
+- **Action:** Click the **Model & Fairness** tab.
+- **Point to the Metric Cards & Fairness Table:**
+  > *"Our Logistic Regression pipeline achieves 0.966 recall and 0.976 precision on the held-out test set—cutting false alarms from 242 (`Attendance < 75` baseline) down to 7—with near-zero recall gaps across `Gender` and `School type`. Thank you!"*
