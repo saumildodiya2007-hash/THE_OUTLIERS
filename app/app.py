@@ -590,15 +590,27 @@ def inject_custom_css() -> None:
         [data-testid="stVerticalBlock"]:has(.doom-fab-dock-anchor):not(:has([data-testid="stVerticalBlock"] .doom-fab-dock-anchor)) div.stButton {{
             position: absolute !important;
             right: 0 !important;
-            bottom: 6px !important;
-            width: 68px !important;
-            height: 68px !important;
+            bottom: 4px !important;
+            width: 270px !important;
+            height: 78px !important;
             pointer-events: auto !important;
             margin: 0 !important;
         }}
+        @media (max-width: 640px) {{
+            [data-testid="stVerticalBlock"]:has(.doom-fab-dock-anchor):not(:has([data-testid="stVerticalBlock"] .doom-fab-dock-anchor)) {{
+                width: 68px !important;
+            }}
+            [data-testid="stVerticalBlock"]:has(.doom-fab-dock-anchor):not(:has([data-testid="stVerticalBlock"] .doom-fab-dock-anchor)) iframe {{
+                width: 68px !important;
+            }}
+            [data-testid="stVerticalBlock"]:has(.doom-fab-dock-anchor):not(:has([data-testid="stVerticalBlock"] .doom-fab-dock-anchor)) div.stButton {{
+                width: 68px !important;
+                height: 68px !important;
+            }}
+        }}
         [data-testid="stVerticalBlock"]:has(.doom-fab-dock-anchor):not(:has([data-testid="stVerticalBlock"] .doom-fab-dock-anchor)) div.stButton > button {{
-            width: 68px !important;
-            height: 68px !important;
+            width: 100% !important;
+            height: 100% !important;
             min-height: 68px !important;
             padding: 0 !important;
             border-radius: 9999px !important;
@@ -606,16 +618,21 @@ def inject_custom_css() -> None:
             border: 2px solid transparent !important;
             box-shadow: none !important;
             color: transparent !important;
+            font-size: 0 !important;
+            cursor: pointer !important;
+        }}
+        [data-testid="stVerticalBlock"]:has(.doom-fab-dock-anchor):not(:has([data-testid="stVerticalBlock"] .doom-fab-dock-anchor)) div.stButton > button * {{
+            color: transparent !important;
+            font-size: 0 !important;
         }}
         [data-testid="stVerticalBlock"]:has(.doom-fab-dock-anchor):not(:has([data-testid="stVerticalBlock"] .doom-fab-dock-anchor)) div.stButton > button:hover {{
             border-color: var(--cyan-accent) !important;
-            background: rgba(6, 182, 212, 0.10) !important;
+            background: rgba(6, 182, 212, 0.08) !important;
         }}
-        [data-testid="stDialog"] [role="dialog"] {{
-            background-color: var(--card-bg) !important;
-            color: var(--on-surface) !important;
-            border: 1px solid var(--outline-variant) !important;
-            max-width: min(560px, 96vw) !important;
+        [data-testid="stVerticalBlock"]:has(.doom-fab-dock-anchor):not(:has([data-testid="stVerticalBlock"] .doom-fab-dock-anchor)) div.stButton > button:focus-visible {{
+            outline: 3px solid var(--cyan-accent) !important;
+            outline-offset: 3px !important;
+            border-color: var(--cyan-accent) !important;
         }}
         .tf-cards-anchor {{
             display: none !important;
@@ -3017,6 +3034,13 @@ def _render_dr_doom_fab(is_dark: bool) -> None:
               window.parent.document.addEventListener('pointermove', function(e) {{
                 look(e.clientX, e.clientY, window.parent.innerWidth || 1200, window.parent.innerHeight || 800);
               }});
+              if (window.frameElement) {{
+                var dockBlock = window.frameElement.closest('[data-testid="stVerticalBlock"]');
+                var overlayBtn = dockBlock ? dockBlock.querySelector('div.stButton > button') : null;
+                if (overlayBtn) {{
+                  overlayBtn.setAttribute('aria-label', 'Open DR.DOOM assistant');
+                }}
+              }}
             }}
           }} catch (e) {{}}
 
@@ -3037,38 +3061,19 @@ def _render_dr_doom_fab(is_dark: bool) -> None:
     components.html(fab_html, height=86)
 
 
-def _dismiss_doom_dialog() -> None:
-    """Clear the open state when the user dismisses the floating DR.DOOM dialog."""
-    st.session_state["doom_dialog_open"] = False
-
-
-@st.dialog("DR.DOOM Assistant", width="medium", position="right", on_dismiss=_dismiss_doom_dialog)
-def _show_doom_dialog() -> None:
-    """Open floating DR.DOOM assistant drawer reusing the exact Ask Assistant chat body."""
-    _render_doom_chat_body(key_prefix="dock", include_minimise=True)
-
-
 def render_floating_doom() -> None:
-    """Render the bottom-right floating DR.DOOM launcher and open dialog on every non-chat page."""
-    if "doom_dialog_open" not in st.session_state:
-        st.session_state["doom_dialog_open"] = False
-
+    """Render the bottom-right floating DR.DOOM button and speech pill navigating to Ask Assistant."""
     is_dark = _active_theme_name() == "dark"
     with st.container():
         st.markdown('<span class="doom-fab-dock-anchor"></span>', unsafe_allow_html=True)
         _render_dr_doom_fab(is_dark)
-        if st.button(" ", key="doom_fab_trigger", help="Open DR.DOOM assistant"):
-            st.session_state["doom_dialog_open"] = True
-            st.rerun()
-
-    if st.session_state.get("doom_dialog_open"):
-        _show_doom_dialog()
+        if st.button("Open DR.DOOM assistant", key="doom_fab_trigger"):
+            st.switch_page(PAGE_ASSISTANT)
 
 
 def page_ask_assistant() -> None:
     """Ask Assistant page matching Stitch ask_assistant (light & dark) with DR.DOOM mascot."""
     st.session_state["_current_page_name"] = "ask-assistant"
-    st.session_state["doom_dialog_open"] = False
     _, merged_df, _, _ = load_dashboard_data()
     _render_sidebar_filters(merged_df)
 
