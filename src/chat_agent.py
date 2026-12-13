@@ -20,7 +20,6 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from src.agent import (
-    _get_llm_api_key,
     build_case_queue,
     draft_outreach,
     format_risk_pct,
@@ -28,6 +27,7 @@ from src.agent import (
     sort_case_queue,
 )
 from src.features import clean_data, load_raw_data
+from src.llm_router import get_groq_settings, has_groq_enabled, route_message
 from src.train import MODELS_DIR, predict_from_raw
 
 
@@ -103,6 +103,9 @@ ALLOWED_TOOLS = {
     "what_if",
     "model_metrics",
     "fairness_summary",
+    "chitchat",
+    "site_help",
+    "out_of_scope",
     "help",
 }
 
@@ -493,13 +496,16 @@ def help_tool(out_of_scope: bool = False, sensitive: bool = False) -> dict:
 # ROUTERS (RULE-BASED + OPTIONAL LLM JSON ROUTER)
 # ----------------------------------------------------------------------
 def _extract_student_id(text: str) -> int | None:
-    """Extract student ID from patterns like 'student 5515', '#5515', 'id 5515', or 'what if 5515'."""
+    """Extract student ID from patterns like 'student 5515', '#5515', 'id 5515', or bare '5515'."""
     match = re.search(r"(?:student|id)\s*#?\s*(-?\d+)|#(-?\d+)", text, flags=re.IGNORECASE)
     if match:
         return int(match.group(1) or match.group(2))
     fallback = re.search(r"(?:what\s*if|for|about|explain)\s+(\d{2,5})\b", text, flags=re.IGNORECASE)
     if fallback:
         return int(fallback.group(1))
+    bare = re.fullmatch(r"\s*#?(\d{1,5})\s*\??", str(text))
+    if bare:
+        return int(bare.group(1))
     return None
 
 
@@ -573,16 +579,37 @@ def route_question(text: str) -> dict:
         return {"tool": "draft_message", "args": {"student_id": sid, "audience": audience}}
 
     # Student plan queries
-    if sid is not None and any(k in ql for k in ["plan", "recommend", "intervention", "action", "suggest"]):
+    if sid is not None and any(k in ql for k in ["plan", "recommend", "intervention", "action", "suggest", "improve"]):
         return {"tool": "plan_for_student", "args": {"student_id": sid}}
 
     # Student explanation / profile queries
     if sid is not None and any(
-        k in ql for k in ["why", "explain", "factor", "driver", "risk", "detail", "about", "attendance", "study hours", "tutoring", "profile"]
+        k in ql
+        for k in [
+            "why",
+            "explain",
+            "factor",
+            "driver",
+            "reason",
+            "reasons",
+            "cause",
+            "causes",
+            "risk",
+            "score",
+            "chance",
+            "detail",
+            "about",
+            "attendance",
+            "study hours",
+            "tutoring",
+            "profile",
+        ]
     ):
         return {"tool": "explain_student", "args": {"student_id": sid}}
 
-    if sid is not None and re.search(r"(?:student|id)\s*#?\s*-?\d+|#-?\d+", ql):
+    if sid is not None and (
+        re.search(r"(?:student|id)\s*#?\s*-?\d+|#-?\d+", ql) or re.fullmatch(r"\s*#?\d{1,5}\s*\??", ql)
+    ):
         return {"tool": "explain_student", "args": {"student_id": sid}}
 
     # Model metrics
@@ -613,7 +640,19 @@ def route_question(text: str) -> dict:
     if any(k in ql for k in ["cohort", "summary", "summarise", "summarize", "overview", "how many"]):
         return {"tool": "cohort_summary", "args": {}}
 
-    if any(k in ql for k in ["help", "what can you do", "example"]):
+    # Priority queue shortcut ("Who needs help first?", "Which student needs help most?")
+    if any(p in ql for p in ["who needs help", "needs help first", "needs help most", "need help most", "help first"]):
+        return {
+            "tool": "list_cases",
+            "args": {
+                "band": None,
+                "outcome": None,
+                "n": 5,
+                "sort": "risk" if any(k in ql for k in ["most", "highest", "worst"]) else "likely",
+            },
+        }
+
+    if any(k in ql for k in ["what can you do", "example"]) or re.search(r"\bhelp\b", ql):
         return {"tool": "help", "args": {"out_of_scope": False}}
 
     return {"tool": "help", "args": {"out_of_scope": True}}
@@ -679,73 +718,10 @@ def _validate_llm_route(parsed: dict, original_text: str) -> dict | None:
     return None
 
 
-def route_with_llm(text: str) -> tuple[dict, str]:
-    """Optionally route a scrubbed question via LLM JSON; fall back to route_question on any issue."""
-    provider, api_key = _get_llm_api_key()
-    if not api_key:
-        return route_question(text), "rule-based"
-
-    # Reject sensitive-attribute decision questions locally before touching any LLM
-    ql = text.lower()
-    if not any(k in ql for k in ["fairness", "bias", "subgroup", "gap"]):
-        if any(re.search(rf"\b{re.escape(term)}\b", ql) for term in SENSITIVE_TERMS):
-            return {"tool": "help", "args": {"out_of_scope": True, "sensitive": True}}, "rule-based"
-
-    scrubbed = _scrub_question_for_llm(text)
-    prompt = (
-        "Choose exactly one tool for this student-support dashboard question and return ONLY JSON "
-        'of the form {"tool": "...", "args": {...}}.\n'
-        "Allowed tools:\n"
-        "- cohort_summary() -> {}\n"
-        '- list_cases(band=High|Medium|null, outcome="Quick win"|"Needs intensive support"|null, n=1..25, sort="likely"|"risk"|"intensive")\n'
-        "- explain_student(student_id) -> {}\n"
-        "- plan_for_student(student_id) -> {}\n"
-        '- draft_message(student_id, audience="mentor"|"student"|"parent")\n'
-        "- what_if(student_id, changes) -> {}\n"
-        "- model_metrics() -> {}\n"
-        "- fairness_summary() -> {}\n"
-        "- help(out_of_scope=true|false)\n\n"
-        f"Question: {scrubbed}"
-    )
-
-    try:
-        if provider == "openai":
-            payload = json.dumps(
-                {
-                    "model": "gpt-4o-mini",
-                    "messages": [{"role": "user", "content": prompt}],
-                    "response_format": {"type": "json_object"},
-                    "temperature": 0.0,
-                }
-            ).encode("utf-8")
-            req = urllib.request.Request(
-                "https://api.openai.com/v1/chat/completions",
-                data=payload,
-                headers={"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"},
-            )
-            with urllib.request.urlopen(req, timeout=10) as resp:
-                raw = json.loads(resp.read().decode("utf-8"))["choices"][0]["message"]["content"]
-        elif provider == "gemini":
-            url = (
-                "https://generativelanguage.googleapis.com/v1beta/models/"
-                f"gemini-2.0-flash:generateContent?key={api_key}"
-            )
-            payload = json.dumps({"contents": [{"parts": [{"text": prompt}]}]}).encode("utf-8")
-            req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"})
-            with urllib.request.urlopen(req, timeout=10) as resp:
-                raw = json.loads(resp.read().decode("utf-8"))["candidates"][0]["content"]["parts"][0]["text"]
-            raw = raw.strip().removeprefix("```json").removeprefix("```").removesuffix("```").strip()
-        else:
-            return route_question(text), "rule-based"
-
-        parsed = json.loads(raw)
-        validated = _validate_llm_route(parsed, text)
-        if validated is not None:
-            return validated, "LLM-assisted"
-    except Exception:
-        pass
-
-    return route_question(text), "rule-based"
+def route_with_llm(text: str, history: list[dict] | None = None) -> tuple[dict, str]:
+    """Route a scrubbed question via Groq JSON with safe local rule-based fallback."""
+    call, router_used, _ = route_message(text, rule_router_fn=route_question, history=history, use_llm=True)
+    return call, router_used
 
 
 # ----------------------------------------------------------------------
@@ -778,6 +754,19 @@ def execute_tool(ctx: dict, call: dict) -> dict:
         return model_metrics(ctx)
     if tool == "fairness_summary":
         return fairness_summary(ctx)
+    if tool == "chitchat":
+        return {"tool": "chitchat", "data": {"reply": str(call.get("reply") or "").strip()}}
+    if tool == "site_help":
+        return {"tool": "site_help", "data": {"reply": str(call.get("reply") or "").strip()}}
+    if tool == "out_of_scope":
+        return {
+            "tool": "out_of_scope",
+            "data": {
+                "out_of_scope": True,
+                "sensitive": bool(args.get("sensitive", False)),
+                "examples": EXAMPLE_QUESTIONS,
+            },
+        }
     return help_tool(
         out_of_scope=bool(args.get("out_of_scope", False)),
         sensitive=bool(args.get("sensitive", False)),
@@ -873,6 +862,9 @@ def answer(tool_result: dict) -> str:
             + ". Gender, family income, school type, distance from home and parental education never drive recommendations; learning disability only triggers special-education support."
         )
 
+    if tool in {"chitchat", "site_help"}:
+        return str(data.get("reply", "")).strip()
+
     examples = "\n".join(f"- {q}" for q in data["examples"])
     if data.get("sensitive"):
         return (
@@ -880,7 +872,7 @@ def answer(tool_result: dict) -> str:
             "distance from home and parental education never drive recommendations.\n\n"
             f"Try asking:\n{examples}"
         )
-    if data.get("out_of_scope"):
+    if data.get("out_of_scope") or tool == "out_of_scope":
         return (
             "That's outside what I can help with. I can summarise the cohort, explain a student's risk, "
             "show a plan, or draft a message.\n\n"
@@ -893,16 +885,24 @@ def answer(tool_result: dict) -> str:
     )
 
 
-def ask_agent(text: str, ctx: dict, use_llm: bool = True) -> dict:
+def ask_agent(
+    text: str,
+    ctx: dict,
+    use_llm: bool = True,
+    history: list[dict] | None = None,
+) -> dict:
     """Route a question, run the selected local tool, and compose a template answer."""
-    if use_llm:
-        call, router_used = route_with_llm(text)
-    else:
-        call, router_used = route_question(text), "rule-based"
+    call, router_used, router_label = route_message(
+        text,
+        rule_router_fn=route_question,
+        history=history,
+        use_llm=use_llm,
+    )
     result = execute_tool(ctx, call)
     return {
         "call": call,
         "router_used": router_used,
+        "router_label": router_label,
         "result": result,
         "answer_text": answer(result),
     }

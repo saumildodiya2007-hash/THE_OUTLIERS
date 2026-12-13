@@ -5,11 +5,13 @@ Run from the project root:
     streamlit run app/app.py
 """
 
+import html
 import json
 import os
 import re
 import smtplib
 import sys
+import time
 from datetime import datetime
 from email.message import EmailMessage
 from pathlib import Path
@@ -38,7 +40,10 @@ from src.agent import (
 from src.chat_agent import EXAMPLE_QUESTIONS, ask_agent
 from src.features import clean_data, load_raw_data
 from src.interventions import ACTIONABLE_DRIVERS
+from src.llm_router import get_groq_settings, init_env
 from src.train import predict_from_raw
+
+init_env()
 
 
 MODELS_DIR = PROJECT_ROOT / "models"
@@ -245,9 +250,50 @@ def _theme_tokens() -> dict:
     return STITCH_THEMES[_active_theme_name()]
 
 
+def _doom_trigger_svg_uri(is_dark: bool) -> str:
+    """Build inline SVG data URI for the circular 56px steel DR.DOOM trigger (eyes via CSS)."""
+    hi = "#DCE7F1" if is_dark else "#F4F8FB"
+    shade = "#8FA6BA" if is_dark else "#C9D8E4"
+    visor = "#070B14" if is_dark else "#0F2233"
+    stem = "#8FA6BA" if is_dark else "#9FB2C3"
+    svg = (
+        "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 56 56'>"
+        "<defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'>"
+        f"<stop offset='0%' stop-color='{hi}'/>"
+        f"<stop offset='100%' stop-color='{shade}'/>"
+        "</linearGradient></defs>"
+        "<circle cx='28' cy='28' r='27' fill='url(#g)'/>"
+        f"<rect x='26.8' y='4' width='2.4' height='10' rx='1.2' fill='{stem}'/>"
+        "<rect x='8' y='13' width='40' height='30' rx='11' fill='url(#g)' stroke='rgba(0,0,0,0.14)' stroke-width='1'/>"
+        f"<rect x='11' y='18' width='34' height='20' rx='8' fill='{visor}'/>"
+        "</svg>"
+    )
+    return "data:image/svg+xml," + quote(svg)
+
+
+def _doom_small_avatar_svg(size: int, is_dark: bool) -> str:
+    """Return inline mini SVG robot avatar for popup header and bot chat bubbles."""
+    hi = "#DCE7F1" if is_dark else "#F4F8FB"
+    shade = "#8FA6BA" if is_dark else "#C9D8E4"
+    visor = "#070B14" if is_dark else "#0F2233"
+    return (
+        f'<svg width="{size}" height="{size}" viewBox="0 0 32 32" aria-hidden="true" style="flex-shrink:0;">'
+        f'<circle cx="16" cy="16" r="15" fill="{shade}" stroke="{hi}" stroke-width="1"/>'
+        f'<circle cx="16" cy="3.5" r="2.2" fill="#22E05A"/>'
+        f'<rect x="15.2" y="5" width="1.6" height="4" fill="{hi}"/>'
+        f'<rect x="5.5" y="9" width="21" height="15" rx="6" fill="{hi}"/>'
+        f'<rect x="7.5" y="12" width="17" height="9.5" rx="4" fill="{visor}"/>'
+        f'<circle cx="12.5" cy="16.8" r="2" fill="#22E05A"/>'
+        f'<circle cx="19.5" cy="16.8" r="2" fill="#22E05A"/>'
+        "</svg>"
+    )
+
+
 def inject_custom_css() -> None:
     """Inject Stitch CSS variables (colours, fonts, corner sizes) for light/dark themes."""
     t = _theme_tokens()
+    is_dark = _active_theme_name() == "dark"
+    doom_svg_uri = _doom_trigger_svg_uri(is_dark)
     st.markdown(
         f"""
         <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -347,7 +393,7 @@ def inject_custom_css() -> None:
         }}
         .block-container, [data-testid="stMainBlockContainer"] {{
             padding-top: 3.75rem !important;
-            padding-bottom: 6.5rem !important;
+            padding-bottom: 2rem !important;
             max-width: 1480px;
         }}
         .ssr-header-wrap {{
@@ -580,96 +626,228 @@ def inject_custom_css() -> None:
         @media (prefers-reduced-motion: reduce) {{
             .ask-dot {{ animation: none !important; }}
         }}
-        .doom-robot-anchor, .doom-nav-anchor {{
+        .doom-eye-anchor, .doom-popup-anchor {{
             display: none !important;
         }}
-        [data-testid="stElementContainer"]:has(.doom-robot-anchor),
-        [data-testid="stElementContainer"]:has(.doom-nav-anchor) {{
-            position: absolute !important;
+        .st-key-doom_eye_tracker {{
+            position: fixed !important;
+            bottom: 0 !important;
+            right: 0 !important;
             width: 0 !important;
             height: 0 !important;
+            min-height: 0 !important;
             overflow: hidden !important;
+            opacity: 0 !important;
+            pointer-events: none !important;
             margin: 0 !important;
             padding: 0 !important;
         }}
-        [data-testid="stVerticalBlock"]:has(.doom-robot-anchor):not(:has([data-testid="stVerticalBlock"] .doom-robot-anchor)) {{
+        .st-key-doom_eye_tracker iframe {{
+            height: 0 !important;
+            width: 0 !important;
+            border: 0 !important;
+        }}
+        [data-testid="stElementContainer"]:has(.doom-eye-anchor),
+        [data-testid="stLayoutWrapper"]:has(> .st-key-doom_widget),
+        [data-testid="stLayoutWrapper"]:has(> .st-key-doom_eye_tracker) {{
+            margin: 0 !important;
+            padding: 0 !important;
+            min-height: 0 !important;
+            height: 0 !important;
+        }}
+        .st-key-doom_widget {{
             position: fixed !important;
+            bottom: 20px !important;
             right: 20px !important;
-            bottom: 18px !important;
-            width: 270px !important;
-            height: 86px !important;
             z-index: 99990 !important;
-            pointer-events: none !important;
+            width: 56px !important;
+            height: 56px !important;
+            margin: 0 !important;
+            padding: 0 !important;
             gap: 0 !important;
+            --doom-ex: 0px;
+            --doom-ey: 0px;
+        }}
+        .st-key-doom_widget [data-testid="stPopover"] {{
+            width: 56px !important;
+            height: 56px !important;
             margin: 0 !important;
             padding: 0 !important;
         }}
-        [data-testid="stVerticalBlock"]:has(.doom-robot-anchor):not(:has([data-testid="stVerticalBlock"] .doom-robot-anchor)) * {{
-            pointer-events: none !important;
-        }}
-        [data-testid="stVerticalBlock"]:has(.doom-nav-anchor):not(:has([data-testid="stVerticalBlock"] .doom-nav-anchor)) {{
-            position: fixed !important;
-            right: 20px !important;
-            bottom: 22px !important;
-            width: 270px !important;
-            height: 78px !important;
-            z-index: 99999 !important;
-            pointer-events: auto !important;
-            gap: 0 !important;
-            margin: 0 !important;
-            padding: 0 !important;
-        }}
-        [data-testid="stVerticalBlock"]:has(.doom-nav-anchor):not(:has([data-testid="stVerticalBlock"] .doom-nav-anchor)) [data-testid="stElementContainer"]:not(:has(.doom-nav-anchor)),
-        [data-testid="stVerticalBlock"]:has(.doom-nav-anchor):not(:has([data-testid="stVerticalBlock"] .doom-nav-anchor)) [data-testid="stPageLink"] {{
-            width: 100% !important;
-            height: 78px !important;
-            margin: 0 !important;
-            padding: 0 !important;
-        }}
-        [data-testid="stVerticalBlock"]:has(.doom-nav-anchor):not(:has([data-testid="stVerticalBlock"] .doom-nav-anchor)) [data-testid="stPageLink-NavLink"],
-        [data-testid="stVerticalBlock"]:has(.doom-nav-anchor):not(:has([data-testid="stVerticalBlock"] .doom-nav-anchor)) a {{
-            display: flex !important;
-            align-items: center !important;
-            justify-content: center !important;
-            width: 100% !important;
-            height: 78px !important;
-            min-height: 78px !important;
+        .st-key-doom_widget [data-testid="stPopover"] > button,
+        .st-key-doom_widget [data-testid="stPopoverButton"] {{
+            width: 56px !important;
+            height: 56px !important;
+            min-width: 56px !important;
+            min-height: 56px !important;
+            max-width: 56px !important;
             padding: 0 !important;
             margin: 0 !important;
             border-radius: 9999px !important;
-            background: transparent !important;
-            border: 2px solid transparent !important;
-            box-shadow: none !important;
-            color: transparent !important;
+            background-color: transparent !important;
+            background-image: url("{doom_svg_uri}") !important;
+            background-size: 56px 56px !important;
+            background-repeat: no-repeat !important;
+            background-position: center !important;
+            background-origin: border-box !important;
+            border: 1.5px solid var(--outline-variant) !important;
+            box-shadow: 0 8px 22px rgba(0, 0, 0, 0.34) !important;
             font-size: 0 !important;
-            text-decoration: none !important;
+            color: transparent !important;
+            position: relative !important;
+            overflow: visible !important;
             cursor: pointer !important;
         }}
-        [data-testid="stVerticalBlock"]:has(.doom-nav-anchor):not(:has([data-testid="stVerticalBlock"] .doom-nav-anchor)) [data-testid="stPageLink-NavLink"] *,
-        [data-testid="stVerticalBlock"]:has(.doom-nav-anchor):not(:has([data-testid="stVerticalBlock"] .doom-nav-anchor)) a * {{
-            color: transparent !important;
-            font-size: 0 !important;
+        .st-key-doom_widget [data-testid="stPopoverButton"] > *,
+        .st-key-doom_widget [data-testid="stPopover"] > button > * {{
+            display: none !important;
         }}
-        [data-testid="stVerticalBlock"]:has(.doom-nav-anchor):not(:has([data-testid="stVerticalBlock"] .doom-nav-anchor)) a:hover {{
+        .st-key-doom_widget [data-testid="stPopoverButton"]::before,
+        .st-key-doom_widget [data-testid="stPopover"] > button::before {{
+            content: "";
+            position: absolute;
+            left: 50%;
+            top: 1px;
+            width: 7px;
+            height: 7px;
+            margin-left: -3.5px;
+            border-radius: 50%;
+            background: #22E05A;
+            box-shadow: 0 0 8px #22E05A;
+            pointer-events: none;
+        }}
+        .st-key-doom_widget [data-testid="stPopoverButton"]::after,
+        .st-key-doom_widget [data-testid="stPopover"] > button::after {{
+            content: "";
+            position: absolute;
+            left: 17px;
+            top: 24px;
+            width: 6px;
+            height: 8px;
+            border-radius: 50%;
+            background: #22E05A;
+            box-shadow: 16px 0 0 #22E05A, 0 0 8px #22E05A, 16px 0 8px #22E05A;
+            transform: translate(var(--doom-ex, 0px), var(--doom-ey, 0px));
+            transition: transform 0.08s ease-out;
+            pointer-events: none;
+        }}
+        .st-key-doom_widget [data-testid="stPopoverButton"]:hover,
+        .st-key-doom_widget [data-testid="stPopover"] > button:hover,
+        .st-key-doom_widget [data-testid="stPopoverButton"]:focus-visible {{
             border-color: var(--cyan-accent) !important;
-            background: rgba(6, 182, 212, 0.08) !important;
+            box-shadow: 0 0 0 2px rgba(6, 182, 212, 0.25), 0 10px 26px rgba(0, 0, 0, 0.38) !important;
         }}
-        [data-testid="stVerticalBlock"]:has(.doom-nav-anchor):not(:has([data-testid="stVerticalBlock"] .doom-nav-anchor)) a:focus-visible {{
-            outline: 3px solid var(--cyan-accent) !important;
-            outline-offset: 3px !important;
-            border-color: var(--cyan-accent) !important;
+        @media (prefers-reduced-motion: reduce) {{
+            .st-key-doom_widget [data-testid="stPopoverButton"]::after,
+            .st-key-doom_widget [data-testid="stPopover"] > button::after {{
+                transform: none !important;
+                transition: none !important;
+            }}
         }}
-        @media (max-width: 640px) {{
-            [data-testid="stVerticalBlock"]:has(.doom-robot-anchor):not(:has([data-testid="stVerticalBlock"] .doom-robot-anchor)),
-            [data-testid="stVerticalBlock"]:has(.doom-nav-anchor):not(:has([data-testid="stVerticalBlock"] .doom-nav-anchor)) {{
-                width: 68px !important;
-                height: 68px !important;
-            }}
-            [data-testid="stVerticalBlock"]:has(.doom-nav-anchor):not(:has([data-testid="stVerticalBlock"] .doom-nav-anchor)) [data-testid="stPageLink-NavLink"],
-            [data-testid="stVerticalBlock"]:has(.doom-nav-anchor):not(:has([data-testid="stVerticalBlock"] .doom-nav-anchor)) a {{
-                height: 68px !important;
-                min-height: 68px !important;
-            }}
+        html body [data-testid="stPopoverBody"]:has(.doom-popup-anchor) {{
+            width: 380px !important;
+            min-width: 300px !important;
+            max-width: calc(100vw - 24px) !important;
+            max-height: 70vh !important;
+            background-color: var(--card-bg) !important;
+            color: var(--on-surface) !important;
+            border: 1px solid var(--outline-variant) !important;
+            border-radius: var(--radius-lg) !important;
+            box-shadow: 0 14px 36px rgba(0, 0, 0, 0.34) !important;
+            padding: 0.7rem 0.8rem !important;
+            overflow-y: auto !important;
+            overflow-x: hidden !important;
+            z-index: 99995 !important;
+        }}
+        .doom-pop-header {{
+            display: flex;
+            align-items: center;
+            gap: 0.55rem;
+        }}
+        .doom-pop-title {{
+            font-family: var(--font-display);
+            font-size: 0.96rem;
+            font-weight: 800;
+            color: var(--risk-low-text);
+            letter-spacing: 0.02em;
+            line-height: 1.15;
+        }}
+        .doom-pop-sub {{
+            font-size: 0.72rem;
+            color: var(--on-surface-variant);
+            line-height: 1.25;
+        }}
+        .doom-msg-bot-row {{
+            display: flex;
+            align-items: flex-end;
+            gap: 0.45rem;
+            margin-bottom: 0.45rem;
+        }}
+        .doom-msg-bot-bubble {{
+            max-width: 86%;
+            background: var(--surface-low);
+            border: 1px solid var(--outline-variant);
+            color: var(--on-surface);
+            padding: 0.52rem 0.72rem;
+            border-radius: 14px 14px 14px 4px;
+            font-size: 0.83rem;
+            line-height: 1.4;
+            overflow-wrap: anywhere;
+        }}
+        .doom-msg-user-row {{
+            display: flex;
+            justify-content: flex-end;
+            margin-bottom: 0.45rem;
+        }}
+        .doom-msg-user-bubble {{
+            max-width: 82%;
+            background: #06B6D4;
+            color: #001F26;
+            padding: 0.5rem 0.72rem;
+            border-radius: 14px 14px 4px 14px;
+            font-size: 0.83rem;
+            font-weight: 600;
+            line-height: 1.38;
+            overflow-wrap: anywhere;
+        }}
+        @keyframes doomMsgEnter {{
+            from {{ opacity: 0; transform: translateY(6px); }}
+            to {{ opacity: 1; transform: translateY(0); }}
+        }}
+        .doom-msg-enter {{
+            animation: doomMsgEnter 0.24s ease-out both;
+        }}
+        @media (prefers-reduced-motion: reduce) {{
+            .doom-msg-enter {{ animation: none !important; }}
+        }}
+        [data-testid="stPopoverBody"]:has(.doom-popup-anchor) [data-testid="stPageLink-NavLink"] {{
+            background: transparent !important;
+            border: 1px solid var(--outline-variant) !important;
+            border-radius: var(--radius-full) !important;
+            padding: 0.25rem 0.65rem !important;
+            min-height: 0 !important;
+            font-size: 0.78rem !important;
+            margin: 0.1rem 0 0.45rem 1.85rem !important;
+            width: fit-content !important;
+        }}
+        [data-testid="stPopoverBody"]:has(.doom-popup-anchor) [data-testid="stPageLink-NavLink"] * {{
+            color: var(--cyan-accent) !important;
+            font-size: 0.78rem !important;
+            font-weight: 600 !important;
+        }}
+        [data-testid="stPopoverBody"]:has(.doom-popup-anchor) div.stButton > button {{
+            min-height: 2rem !important;
+            padding: 0.25rem 0.6rem !important;
+            font-size: 0.77rem !important;
+        }}
+        [data-testid="stPopoverBody"]:has(.doom-popup-anchor) [data-testid="stForm"] {{
+            border: none !important;
+            padding: 0 !important;
+            margin: 0 !important;
+        }}
+        [data-testid="stPopoverBody"]:has(.doom-popup-anchor) [data-testid="InputInstructions"],
+        [data-testid="stForm"] [data-testid="InputInstructions"] {{
+            display: none !important;
         }}
         .tf-cards-anchor {{
             display: none !important;
@@ -1434,14 +1612,69 @@ def _resolve_student_followup(query: str, cur_sid: int | None) -> str:
         return query
     if re.search(r"(?:student|id)\s*#?\s*-?\d+|#-?\d+", query, flags=re.IGNORECASE):
         return query
-    if re.search(r"(?:what\s*if|for|about|explain)\s+\d{2,5}\b", query, flags=re.IGNORECASE):
+    if re.search(r"(?:what\s*if|for|about|explain)\s+\d{2,5}\b", query, flags=re.IGNORECASE) or re.fullmatch(r"\s*#?\d{1,5}\s*\??", query):
         return query
     ql = query.lower()
-    if any(k in ql for k in ["cohort", "summarise", "summarize", "fairness", "bias", "metric", "accuracy", "recall", "show ", "list ", "weather"]):
+    if any(
+        k in ql
+        for k in [
+            "cohort",
+            "summarise",
+            "summarize",
+            "fairness",
+            "bias",
+            "metric",
+            "accuracy",
+            "recall",
+            "show ",
+            "list ",
+            "weather",
+            "this site",
+            "this dashboard",
+            "this app",
+            "this tool",
+            "likely to improve",
+            "needs intensive support",
+            "approve",
+        ]
+    ):
         return query
     if any(
         k in ql
-        for k in ["their", "they", "them", "this student", "that student", "attendance", "attended", "study hours", "tutoring", "plan", "draft", "message", "mentor", "parent"]
+        for k in [
+            "their",
+            "they",
+            "them",
+            "this student",
+            "that student",
+            "his",
+            "her",
+            "him",
+            "its",
+            "attendance",
+            "attended",
+            "study hours",
+            "tutoring",
+            "plan",
+            "improve",
+            "draft",
+            "message",
+            "mentor",
+            "parent",
+            "reason",
+            "reasons",
+            "factor",
+            "factors",
+            "driver",
+            "drivers",
+            "behind",
+            "why",
+            "score",
+            "chance",
+            "recommend",
+            "action",
+            "what about",
+        ]
     ):
         return f"{query} (student {cur_sid})"
     return query
@@ -2956,19 +3189,21 @@ def _render_doom_chat_body(key_prefix: str = "ask", include_minimise: bool = Fal
     )
 
     # Shared conversation history (persists across page navigation and popup <-> page)
+    anim_turn = st.session_state.pop("doom_animate_turn", -1)
     clicked_followup = None
     for turn_idx, msg in enumerate(st.session_state["chat_history"]):
+        anim_cls = " doom-msg-enter" if turn_idx == anim_turn else ""
         if msg["role"] == "user":
-            safe_txt = str(msg["content"]).replace("<", "&lt;").replace(">", "&gt;")
+            safe_txt = html.escape(str(msg["content"]))
             st.markdown(
-                f'<div style="display:flex; justify-content:flex-end; margin-bottom:0.65rem;">'
+                f'<div class="{anim_cls.strip()}" style="display:flex; justify-content:flex-end; margin-bottom:0.65rem;">'
                 f'<div class="ask-user-bubble">{safe_txt}</div></div>',
                 unsafe_allow_html=True,
             )
         else:
-            safe_ans = str(msg["content"]).replace("<", "&lt;").replace(">", "&gt;").replace("\n", "<br>")
+            safe_ans = html.escape(str(msg["content"])).replace("\n", "<br>")
             st.markdown(
-                f'<div style="display:flex; justify-content:flex-start; margin-bottom:0.35rem;">'
+                f'<div class="{anim_cls.strip()}" style="display:flex; justify-content:flex-start; margin-bottom:0.35rem;">'
                 f'<div class="ask-bot-bubble">{safe_ans}</div></div>',
                 unsafe_allow_html=True,
             )
@@ -2993,6 +3228,7 @@ def _render_doom_chat_body(key_prefix: str = "ask", include_minimise: bool = Fal
                             clicked_followup = chip_txt
             st.markdown('<div style="height:0.55rem;"></div>', unsafe_allow_html=True)
 
+    live_user_slot = st.empty()
     typing_slot = st.empty()
 
     # Bottom input + Send button + Footer
@@ -3020,248 +3256,280 @@ def _render_doom_chat_body(key_prefix: str = "ask", include_minimise: bool = Fal
 
     pending_query = clicked_starter or clicked_followup or (typed_q.strip() if submitted and typed_q.strip() else None)
     if pending_query:
-        resolved_query = _resolve_student_followup(pending_query, st.session_state.get("chat_current_student"))
+        safe_q = html.escape(pending_query)
+        live_user_slot.markdown(
+            f'<div class="doom-msg-enter" style="display:flex; justify-content:flex-end; margin-bottom:0.65rem;">'
+            f'<div class="ask-user-bubble">{safe_q}</div></div>',
+            unsafe_allow_html=True,
+        )
         typing_slot.markdown(
-            '<div class="ask-typing-pill">'
+            '<div class="ask-typing-pill doom-msg-enter">'
             '<span style="display:inline-flex; gap:4px;" aria-hidden="true">'
             '<span class="ask-dot"></span><span class="ask-dot"></span><span class="ask-dot"></span>'
             '</span><span>Reading student data</span></div>',
             unsafe_allow_html=True,
         )
-        resp = ask_agent(resolved_query, chat_ctx, use_llm=has_llm_api_key())
-        res_data = resp["result"].get("data", {})
-        if isinstance(res_data, dict) and "student_id" in res_data and "error" not in resp["result"]:
-            st.session_state["chat_current_student"] = int(res_data["student_id"])
-
-        st.session_state["chat_history"].append({"role": "user", "content": pending_query})
-        st.session_state["chat_history"].append(
-            {
-                "role": "assistant",
-                "content": resp["answer_text"],
-                "payload": resp["result"],
-                "router_used": resp["router_used"],
-            }
-        )
+        t0 = time.perf_counter()
+        _dispatch_chat_query(pending_query, chat_ctx)
+        dt = time.perf_counter() - t0
+        if dt < 0.25:
+            time.sleep(0.25 - dt)
+        st.session_state["doom_animate_turn"] = len(st.session_state["chat_history"]) - 1
+        live_user_slot.empty()
         typing_slot.empty()
         st.rerun(scope="app")
 
 
-def _render_dr_doom_fab(is_dark: bool) -> None:
-    """Render the closed-state floating circular steel DR.DOOM button and speech pill."""
-    t = _theme_tokens()
-    bot_hi = "#DCE7F1" if is_dark else "#F4F8FB"
-    bot_shade = "#8FA6BA" if is_dark else "#C9D8E4"
-    visor_bg = "#070B14" if is_dark else "#0F2233"
-    pill_bg = t["card_bg"]
-    pill_border = t["outline_variant"]
-    pill_fg = t["on_surface"]
-    fab_html = f"""
-    <!DOCTYPE html>
-    <html>
-    <head>
-    <meta charset="utf-8">
-    <style>
-      html, body {{
-        margin: 0;
-        padding: 0;
-        background: transparent;
-        overflow: hidden;
-        font-family: 'Radio Canada Big', -apple-system, BlinkMacSystemFont, sans-serif;
-      }}
-      .wrap {{
-        width: 270px;
-        height: 86px;
-        display: flex;
-        align-items: center;
-        justify-content: flex-end;
-        gap: 10px;
-        padding-right: 2px;
-        box-sizing: border-box;
-      }}
-      .pill {{
-        background: {pill_bg};
-        color: {pill_fg};
-        border: 1px solid {pill_border};
-        border-radius: 9999px;
-        padding: 7px 13px;
-        font-size: 12.5px;
-        font-weight: 600;
-        white-space: nowrap;
-        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
-      }}
-      @media (max-width: 640px) {{
-        .pill {{ display: none; }}
-      }}
-      .orb {{
-        position: relative;
-        width: 64px;
-        height: 64px;
-        border-radius: 9999px;
-        background: linear-gradient(160deg, {bot_hi}, {bot_shade});
-        border: 1.5px solid {pill_border};
-        box-shadow: 0 10px 26px rgba(0, 0, 0, 0.34);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        flex-shrink: 0;
-        perspective: 360px;
-      }}
-      .head {{
-        position: relative;
-        width: 48px;
-        height: 38px;
-        border-radius: 14px;
-        background: linear-gradient(160deg, {bot_hi}, {bot_shade});
-        box-shadow: inset 0 -3px 0 rgba(0,0,0,0.12);
-        transition: transform 0.12s ease-out;
-      }}
-      .antenna {{
-        position: absolute;
-        left: 50%;
-        top: -11px;
-        width: 3px;
-        height: 12px;
-        margin-left: -1.5px;
-        background: {bot_shade};
-        border-radius: 2px;
-        transform-origin: bottom center;
-        transition: transform 0.35s ease-out;
-      }}
-      .antenna::after {{
-        content: "";
-        position: absolute;
-        left: 50%;
-        top: -5px;
-        width: 8px;
-        height: 8px;
-        margin-left: -4px;
-        border-radius: 50%;
-        background: #22E05A;
-        box-shadow: 0 0 10px #22E05A;
-        animation: glow 2.2s ease-in-out infinite;
-      }}
-      @keyframes glow {{
-        50% {{ box-shadow: 0 0 4px #22E05A; opacity: 0.72; }}
-      }}
-      .visor {{
-        position: absolute;
-        left: 6px;
-        right: 6px;
-        top: 8px;
-        height: 22px;
-        border-radius: 9px;
-        background: {visor_bg};
-        overflow: hidden;
-        transition: transform 0.1s ease-out;
-      }}
-      .eyes {{
-        position: absolute;
-        inset: 0;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 9px;
-        transition: transform 0.08s ease-out;
-      }}
-      .eye {{
-        width: 8px;
-        height: 10px;
-        border-radius: 50%;
-        background: #22E05A;
-        box-shadow: 0 0 9px #22E05A;
-        transition: transform 0.1s;
-      }}
-      .blink .eye {{ transform: scaleY(0.1); }}
-      @media (prefers-reduced-motion: reduce) {{
-        .head, .visor, .eyes, .antenna {{ transition: none !important; }}
-        .antenna::after {{ animation: none !important; }}
-      }}
-    </style>
-    </head>
-    <body>
-      <div class="wrap">
-        <div class="pill">Who needs help first?</div>
-        <div class="orb">
-          <div class="head" id="fab-head">
-            <div class="antenna" id="fab-ant"></div>
-            <div class="visor" id="fab-visor">
-              <div class="eyes" id="fab-eyes">
-                <div class="eye"></div>
-                <div class="eye"></div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-      <script>
-        (function() {{
-          var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-          var head = document.getElementById('fab-head');
-          var visor = document.getElementById('fab-visor');
-          var eyes = document.getElementById('fab-eyes');
-          var ant = document.getElementById('fab-ant');
-          if (reduced) return;
+POPUP_SUGGESTIONS = [
+    "Summarise the cohort",
+    "Who needs help first?",
+    "How do I approve a plan?",
+]
+POPUP_LINK_TOOLS = {"list_cases", "explain_student", "plan_for_student", "draft_message", "fairness_summary"}
 
-          function look(px, py, w, h) {{
-            var r = head.getBoundingClientRect();
-            var offX = 0, offY = 0;
-            try {{
-              if (window.frameElement) {{
-                var fr = window.frameElement.getBoundingClientRect();
-                offX = fr.left;
-                offY = fr.top;
-              }}
-            }} catch (e) {{}}
-            var cx = offX + r.left + r.width / 2;
-            var cy = offY + r.top + r.height / 2;
-            var dx = Math.max(-1, Math.min(1, (px - cx) / (w * 0.45)));
-            var dy = Math.max(-1, Math.min(1, (py - cy) / (h * 0.45)));
-            head.style.transform = 'translate(' + (dx * 3) + 'px,' + (dy * 2) + 'px) rotateY(' + (dx * 20) + 'deg) rotateX(' + (-dy * 15) + 'deg)';
-            visor.style.transform = 'translate(' + (dx * 2.5) + 'px,' + (dy * 1.5) + 'px)';
-            eyes.style.transform = 'translate(' + (dx * 4) + 'px,' + (dy * 3) + 'px)';
-            ant.style.transform = 'rotate(' + (-dx * 14) + 'deg)';
-          }}
 
-          try {{
-            if (window.parent && window.parent.document) {{
-              window.parent.document.addEventListener('pointermove', function(e) {{
-                look(e.clientX, e.clientY, window.parent.innerWidth || 1200, window.parent.innerHeight || 800);
-              }});
-              var navBlock = window.parent.document.querySelector('[data-testid="stVerticalBlock"]:has(.doom-nav-anchor):not(:has([data-testid="stVerticalBlock"] .doom-nav-anchor))');
-              var navLink = navBlock ? navBlock.querySelector('[data-testid="stPageLink-NavLink"], a') : null;
-              if (navLink) {{
-                navLink.setAttribute('aria-label', 'Open DR.DOOM assistant');
-              }}
-            }}
-          }} catch (e) {{}}
+def _get_shared_chat_context() -> tuple[dict, int]:
+    """Build the shared chat engine context and intensive-support student count."""
+    model, metrics = load_model_and_metrics()
+    threshold = float(metrics["chosen_threshold"])
+    raw_df, merged_df, _, fairness_df = load_dashboard_data()
+    queue_df = load_case_queue()
+    chat_ctx = {
+        "model": model,
+        "metrics": metrics,
+        "threshold": threshold,
+        "raw_df": raw_df,
+        "recs_df": merged_df,
+        "fairness_df": fairness_df,
+        "queue_df": queue_df,
+    }
+    intensive_count = int((queue_df["plan_outcome"] == "Needs intensive support").sum())
+    return chat_ctx, intensive_count
 
-          (function blink() {{
-            setTimeout(function() {{
-              visor.classList.add('blink');
-              setTimeout(function() {{
-                visor.classList.remove('blink');
-                blink();
-              }}, 140);
-            }}, 2600 + Math.random() * 2600);
-          }})();
-        }})();
-      </script>
-    </body>
-    </html>
+
+def _dispatch_chat_query(pending_query: str, chat_ctx: dict) -> dict:
+    """Shared chat execution used by both Ask Assistant and the floating DR.DOOM popup."""
+    if "chat_history" not in st.session_state:
+        st.session_state["chat_history"] = []
+    if "approved_cases" not in st.session_state:
+        st.session_state["approved_cases"] = []
+    if "chat_current_student" not in st.session_state:
+        st.session_state["chat_current_student"] = None
+
+    resolved_query = _resolve_student_followup(pending_query, st.session_state.get("chat_current_student"))
+    recent_history = st.session_state["chat_history"][-2:]
+    resp = ask_agent(resolved_query, chat_ctx, use_llm=True, history=recent_history)
+    res_data = resp["result"].get("data", {})
+    if isinstance(res_data, dict) and "student_id" in res_data and "error" not in resp["result"]:
+        st.session_state["chat_current_student"] = int(res_data["student_id"])
+
+    st.session_state["chat_history"].append({"role": "user", "content": pending_query})
+    st.session_state["chat_history"].append(
+        {
+            "role": "assistant",
+            "content": resp["answer_text"],
+            "payload": resp["result"],
+            "router_used": resp["router_used"],
+            "router_label": resp.get("router_label", "Rule-based mode"),
+        }
+    )
+    return resp
+
+
+def _render_doom_eye_tracker() -> None:
+    """Attach cursor tracking on parent document to update --doom-ex/--doom-ey on launcher."""
+    tracker_html = """
+    <script>
+      (function() {
+        try {
+          var pWin = window.parent;
+          var pDoc = pWin && pWin.document;
+          if (!pDoc) return;
+          var reduced = pWin.matchMedia && pWin.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          if (!pWin.__doomPopupEyeTracker) {
+            pWin.__doomPopupEyeTracker = true;
+            if (!reduced) {
+              pDoc.addEventListener('mousemove', function(e) {
+                var widget = pDoc.querySelector('.st-key-doom_widget');
+                if (!widget) return;
+                var rect = widget.getBoundingClientRect();
+                var cx = rect.left + rect.width / 2;
+                var cy = rect.top + rect.height / 2;
+                var w = pWin.innerWidth || 1200;
+                var h = pWin.innerHeight || 800;
+                var dx = Math.max(-1, Math.min(1, (e.clientX - cx) / (w * 0.4)));
+                var dy = Math.max(-1, Math.min(1, (e.clientY - cy) / (h * 0.4)));
+                widget.style.setProperty('--doom-ex', (dx * 4.5).toFixed(2) + 'px');
+                widget.style.setProperty('--doom-ey', (dy * 3.0).toFixed(2) + 'px');
+              }, { passive: true });
+            }
+          }
+          if (!pWin.__doomPopupAutoScrollV2 && typeof pWin.MutationObserver !== 'undefined') {
+            pWin.__doomPopupAutoScrollV2 = true;
+            var scrollBottom = function() {
+              var marker = pDoc.querySelector('[data-testid="stPopoverBody"]:has(.doom-popup-anchor) .doom-scroll-bottom');
+              if (!marker) return;
+              try { marker.scrollIntoView({ block: 'end' }); } catch (e) {}
+              var el = marker.parentElement;
+              while (el && el !== pDoc.body) {
+                var cs = pWin.getComputedStyle(el);
+                if ((cs.overflowY === 'auto' || cs.overflowY === 'scroll') && el.scrollHeight > el.clientHeight + 2) {
+                  el.scrollTop = el.scrollHeight;
+                  break;
+                }
+                el = el.parentElement;
+              }
+            };
+            var scheduleScroll = function() {
+              pWin.requestAnimationFrame(scrollBottom);
+              pWin.setTimeout(scrollBottom, 60);
+            };
+            var obs = new pWin.MutationObserver(scheduleScroll);
+            obs.observe(pDoc.body, { childList: true, subtree: true });
+            scheduleScroll();
+          }
+        } catch (err) {}
+      })();
+    </script>
     """
-    components.html(fab_html, height=86)
+    with st.container(key="doom_eye_tracker"):
+        st.markdown('<span class="doom-eye-anchor"></span>', unsafe_allow_html=True)
+        components.html(tracker_html, height=0)
 
 
 def render_floating_doom() -> None:
-    """Render the bottom-right floating DR.DOOM visual + transparent st.page_link to Ask Assistant."""
-    is_dark = _active_theme_name() == "dark"
-    with st.container():
-        st.markdown('<span class="doom-robot-anchor"></span>', unsafe_allow_html=True)
-        _render_dr_doom_fab(is_dark)
+    """Render the fixed 56px DR.DOOM popover launcher, eye-tracking helper, and chat popup."""
+    if "chat_history" not in st.session_state:
+        st.session_state["chat_history"] = []
+    if "approved_cases" not in st.session_state:
+        st.session_state["approved_cases"] = []
+    if "chat_current_student" not in st.session_state:
+        st.session_state["chat_current_student"] = None
 
-    with st.container():
-        st.markdown('<span class="doom-nav-anchor"></span>', unsafe_allow_html=True)
-        st.page_link(PAGE_ASSISTANT, label="Open DR.DOOM assistant", icon="", width="stretch")
+    is_dark = _active_theme_name() == "dark"
+    chat_ctx, intensive_count = _get_shared_chat_context()
+
+    _render_doom_eye_tracker()
+
+    with st.container(key="doom_widget"):
+        with st.popover("DR.DOOM", help="Ask DR.DOOM", key="doom_popover"):
+            st.markdown('<span class="doom-popup-anchor"></span>', unsafe_allow_html=True)
+            header_svg = _doom_small_avatar_svg(30, is_dark)
+            st.markdown(
+                f"""
+                <div class="doom-pop-header">
+                    {header_svg}
+                    <div class="doom-pop-title">DR.DOOM</div>
+                </div>
+                <div style="border-bottom:1px solid var(--outline-variant); margin:0.5rem 0 0.55rem 0;"></div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+            bot_avatar = _doom_small_avatar_svg(22, is_dark)
+            anim_turn = st.session_state.pop("doom_animate_turn", -1)
+            history = st.session_state["chat_history"]
+            scroll_height = 285 if history else 230
+            with st.container(height=scroll_height, border=False, autoscroll=True):
+                if not history:
+                    welcome = html.escape(
+                        f"{intensive_count:,} students need intensive support right now. "
+                        "Ask about a cohort summary, flagged students, or how to approve a plan."
+                    )
+                    st.markdown(
+                        f'<div class="doom-msg-bot-row">{bot_avatar}'
+                        f'<div class="doom-msg-bot-bubble">{welcome}</div></div>',
+                        unsafe_allow_html=True,
+                    )
+                else:
+                    for turn_idx, msg in enumerate(history):
+                        anim_cls = " doom-msg-enter" if turn_idx == anim_turn else ""
+                        if msg.get("role") == "user":
+                            safe_u = html.escape(str(msg.get("content", "")))
+                            st.markdown(
+                                f'<div class="doom-msg-user-row{anim_cls}">'
+                                f'<div class="doom-msg-user-bubble">{safe_u}</div></div>',
+                                unsafe_allow_html=True,
+                            )
+                        else:
+                            safe_b = html.escape(str(msg.get("content", ""))).replace("\n", "<br>")
+                            st.markdown(
+                                f'<div class="doom-msg-bot-row{anim_cls}">{bot_avatar}'
+                                f'<div class="doom-msg-bot-bubble">{safe_b}</div></div>',
+                                unsafe_allow_html=True,
+                            )
+                            payload = msg.get("payload") or {}
+                            if payload.get("tool") in POPUP_LINK_TOOLS and "error" not in payload:
+                                st.page_link(PAGE_ASSISTANT, label="Open in Ask Assistant")
+                live_user_slot = st.empty()
+                live_typing_slot = st.empty()
+                st.markdown('<span class="doom-scroll-bottom" style="display:block; height:1px;"></span>', unsafe_allow_html=True)
+
+            st.markdown(
+                '<div style="border-top:1px solid var(--outline-variant); margin:0.45rem 0 0.45rem 0;"></div>',
+                unsafe_allow_html=True,
+            )
+
+            clicked_chip = None
+            if not history:
+                c1, c2 = st.columns(2, gap="small")
+                if c1.button(POPUP_SUGGESTIONS[0], key="doom_pop_chip_0", type="secondary", use_container_width=True):
+                    clicked_chip = POPUP_SUGGESTIONS[0]
+                if c2.button(POPUP_SUGGESTIONS[1], key="doom_pop_chip_1", type="secondary", use_container_width=True):
+                    clicked_chip = POPUP_SUGGESTIONS[1]
+                if st.button(POPUP_SUGGESTIONS[2], key="doom_pop_chip_2", type="secondary", use_container_width=True):
+                    clicked_chip = POPUP_SUGGESTIONS[2]
+
+            with st.form(key="doom_popup_form", clear_on_submit=True):
+                in_col, send_col = st.columns([3.8, 1.2], gap="small", vertical_alignment="center")
+                with in_col:
+                    popup_q = st.text_input(
+                        "Ask DR.DOOM",
+                        placeholder="Ask about students or the site...",
+                        label_visibility="collapsed",
+                        key="doom_popup_text",
+                    )
+                with send_col:
+                    popup_sent = st.form_submit_button("Send", type="primary", use_container_width=True)
+
+            # Bottom muted router status badge
+            badge_label = "Rule-based mode"
+            for prev_msg in reversed(st.session_state["chat_history"]):
+                if prev_msg.get("role") == "assistant":
+                    badge_label = str(prev_msg.get("router_label") or "Rule-based mode")
+                    break
+            st.markdown(
+                f'<div style="font-size:0.72rem; color:var(--on-surface-variant); text-align:right; margin-top:0.25rem;">'
+                f'{html.escape(badge_label)}</div>',
+                unsafe_allow_html=True,
+            )
+
+            pending = clicked_chip or (popup_q.strip() if popup_sent and popup_q.strip() else None)
+            if pending:
+                safe_q = html.escape(pending)
+                live_user_slot.markdown(
+                    f'<div class="doom-msg-user-row doom-msg-enter">'
+                    f'<div class="doom-msg-user-bubble">{safe_q}</div></div>',
+                    unsafe_allow_html=True,
+                )
+                live_typing_slot.markdown(
+                    f'<div class="doom-msg-bot-row doom-msg-enter">{bot_avatar}'
+                    '<div class="doom-msg-bot-bubble">'
+                    '<span style="display:inline-flex; align-items:center; gap:5px;">'
+                    '<span class="ask-dot"></span><span class="ask-dot"></span><span class="ask-dot"></span>'
+                    '<span style="margin-left:3px; color:var(--on-surface-variant);">Thinking...</span>'
+                    '</span></div></div>',
+                    unsafe_allow_html=True,
+                )
+                t0 = time.perf_counter()
+                _dispatch_chat_query(pending, chat_ctx)
+                dt = time.perf_counter() - t0
+                if dt < 0.25:
+                    time.sleep(0.25 - dt)
+                st.session_state["doom_animate_turn"] = len(st.session_state["chat_history"]) - 1
+                live_user_slot.empty()
+                live_typing_slot.empty()
+                st.rerun(scope="app")
 
 
 def page_ask_assistant() -> None:
