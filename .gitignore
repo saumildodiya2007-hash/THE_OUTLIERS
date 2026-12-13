@@ -6,4 +6,5 @@ __pycache__/
 .venv/
 venv/
 .DS_Store
+reports/feedback_submissions.jsonl
 # Note: *.joblib in models/ is intentionally tracked for hackathon reproducibility

@@ -6,10 +6,14 @@ Run from the project root:
 """
 
 import json
+import os
 import re
+import smtplib
 import sys
 from datetime import datetime
+from email.message import EmailMessage
 from pathlib import Path
+from urllib.parse import quote
 
 import joblib
 import pandas as pd
@@ -299,6 +303,7 @@ def inject_custom_css() -> None:
             background-color: var(--surface) !important;
             color: var(--on-surface) !important;
             font-family: var(--font-body) !important;
+            color-scheme: {"dark" if _active_theme_name() == "dark" else "light"};
         }}
         h1, h2, h3, .ssr-headline {{
             font-family: var(--font-display) !important;
@@ -308,6 +313,7 @@ def inject_custom_css() -> None:
             font-family: var(--font-mono) !important;
         }}
         #MainMenu, footer,
+        [data-testid="stDecoration"],
         [data-testid="stAppDeployButton"],
         [data-testid="collapsedControl"],
         [data-testid="stExpandSidebarButton"] {{
@@ -317,16 +323,27 @@ def inject_custom_css() -> None:
             background-color: var(--header-bg) !important;
             border-bottom: 1px solid var(--outline-variant) !important;
         }}
-        header[data-testid="stHeader"] a {{
+        header[data-testid="stHeader"] a,
+        header[data-testid="stHeader"] a * {{
             border-radius: var(--radius-full) !important;
             font-family: var(--font-body) !important;
             color: var(--on-surface-variant) !important;
+        }}
+        header[data-testid="stHeader"] a:hover,
+        header[data-testid="stHeader"] a:hover * {{
+            color: var(--on-surface) !important;
+            background-color: var(--surface-low) !important;
         }}
         header[data-testid="stHeader"] a[aria-current="page"],
         header[data-testid="stHeader"] [data-testid="stNavLinkContainer"] a[aria-current="page"] {{
             background-color: var(--primary-container) !important;
             color: var(--on-primary-container) !important;
             font-weight: 600 !important;
+        }}
+        header[data-testid="stHeader"] a[aria-current="page"] *,
+        header[data-testid="stHeader"] [data-testid="stNavLinkContainer"] a[aria-current="page"] * {{
+            color: var(--on-primary-container) !important;
+            background-color: transparent !important;
         }}
         .block-container, [data-testid="stMainBlockContainer"] {{
             padding-top: 3.75rem !important;
@@ -723,47 +740,49 @@ def inject_custom_css() -> None:
             margin-top: 4px;
             overflow: hidden;
         }}
-        div.stButton > button,
-        div.stDownloadButton > button,
-        button[data-testid="stBaseButton-secondary"] {{
+        html body div.stButton > button,
+        html body div.stDownloadButton > button,
+        html body button[data-testid="stBaseButton-secondary"] {{
             border-radius: var(--radius-full) !important;
             background-color: var(--surface-low) !important;
             color: var(--on-surface) !important;
             border: 1px solid var(--outline-variant) !important;
         }}
-        div.stButton > button *,
-        div.stDownloadButton > button *,
-        button[data-testid="stBaseButton-secondary"] * {{
+        html body div.stButton > button *,
+        html body div.stDownloadButton > button *,
+        html body button[data-testid="stBaseButton-secondary"] * {{
             color: var(--on-surface) !important;
         }}
-        div.stButton > button[kind="primary"],
-        div.stButton > button[data-testid="stBaseButton-primary"],
-        button[data-testid="stBaseButton-primary"],
-        button[data-testid="stBaseButton-primaryFormSubmit"],
-        [data-testid="stFormSubmitButton"] button[kind="primary"] {{
+        html body div.stButton > button[kind="primary"],
+        html body div.stButton > button[data-testid="stBaseButton-primary"],
+        html body button[data-testid="stBaseButton-primary"],
+        html body button[data-testid="stBaseButton-primaryFormSubmit"],
+        html body [data-testid="stFormSubmitButton"] button[kind="primary"],
+        html body [data-testid="stLinkButton"] a[kind="primary"] {{
             background-color: var(--active-pill-bg) !important;
             color: var(--active-pill-fg) !important;
             border: 1px solid var(--active-pill-bg) !important;
             border-radius: var(--radius-full) !important;
             font-weight: 600 !important;
         }}
-        div.stButton > button[kind="primary"] *,
-        div.stButton > button[data-testid="stBaseButton-primary"] *,
-        button[data-testid="stBaseButton-primary"] *,
-        button[data-testid="stBaseButton-primaryFormSubmit"] *,
-        [data-testid="stFormSubmitButton"] button[kind="primary"] * {{
+        html body div.stButton > button[kind="primary"] *,
+        html body div.stButton > button[data-testid="stBaseButton-primary"] *,
+        html body button[data-testid="stBaseButton-primary"] *,
+        html body button[data-testid="stBaseButton-primaryFormSubmit"] *,
+        html body [data-testid="stFormSubmitButton"] button[kind="primary"] *,
+        html body [data-testid="stLinkButton"] a[kind="primary"] * {{
             color: var(--active-pill-fg) !important;
         }}
-        div.stButton > button:hover,
-        div.stDownloadButton > button:hover,
-        button[data-testid="stBaseButton-secondary"]:hover {{
+        html body div.stButton > button:hover,
+        html body div.stDownloadButton > button:hover,
+        html body button[data-testid="stBaseButton-secondary"]:hover {{
             border-color: var(--cyan-accent) !important;
         }}
-        div.stButton > button[kind="primary"]:hover,
-        div.stButton > button[data-testid="stBaseButton-primary"]:hover,
-        button[data-testid="stBaseButton-primary"]:hover,
-        button[data-testid="stBaseButton-primaryFormSubmit"]:hover,
-        [data-testid="stFormSubmitButton"] button[kind="primary"]:hover {{
+        html body div.stButton > button[kind="primary"]:hover,
+        html body div.stButton > button[data-testid="stBaseButton-primary"]:hover,
+        html body button[data-testid="stBaseButton-primary"]:hover,
+        html body button[data-testid="stBaseButton-primaryFormSubmit"]:hover,
+        html body [data-testid="stFormSubmitButton"] button[kind="primary"]:hover {{
             background-color: var(--active-pill-bg) !important;
             color: var(--active-pill-fg) !important;
             border-color: var(--active-pill-bg) !important;
@@ -772,14 +791,168 @@ def inject_custom_css() -> None:
         .stSelectbox label, .stSlider label, .stTextInput label, .stTextArea label, .stMultiSelect label {{
             color: var(--on-surface) !important;
         }}
+        html body [data-testid="stTextInputRootElement"],
+        html body [data-testid="stTextInputRootElement"] > div,
+        html body [data-testid="stTextAreaRootElement"],
+        html body [data-testid="stTextAreaRootElement"] > div,
+        html body div[data-baseweb="input"],
+        html body div[data-baseweb="base-input"],
+        html body div[data-baseweb="textarea"] {{
+            background-color: var(--card-bg) !important;
+            color: var(--on-surface) !important;
+            border-color: var(--outline-variant) !important;
+            border-radius: var(--radius-default) !important;
+        }}
+        html body [data-testid="stTextInputRootElement"],
+        html body [data-testid="stTextAreaRootElement"],
+        html body div[data-baseweb="select"] > div {{
+            border: 1px solid var(--outline-variant) !important;
+            border-radius: var(--radius-default) !important;
+        }}
+        html body [data-testid="stTextInputField"],
+        html body [data-testid="stTextInputRootElement"] input,
+        html body [data-testid="stTextAreaRootElement"] textarea,
+        html body div[data-baseweb="input"] input,
+        html body div[data-baseweb="base-input"] input,
+        html body div[data-baseweb="textarea"] textarea {{
+            background-color: var(--card-bg) !important;
+            color: var(--on-surface) !important;
+            -webkit-text-fill-color: var(--on-surface) !important;
+            caret-color: var(--on-surface) !important;
+        }}
+        html body [data-testid="stSelectbox"] div[data-baseweb="select"],
+        html body [data-testid="stSelectbox"] div[data-baseweb="select"] > div,
+        html body [data-testid="stSelectbox"] div[data-baseweb="select"] > div > div,
+        html body div[data-baseweb="select"] > div,
+        html body div[data-baseweb="select"] > div > div {{
+            background-color: var(--card-bg) !important;
+            color: var(--on-surface) !important;
+        }}
+        html body [data-testid="stTextInputRootElement"]:focus-within,
+        html body [data-testid="stTextAreaRootElement"]:focus-within,
+        html body div[data-baseweb="select"] > div:focus-within {{
+            border-color: var(--cyan-accent) !important;
+            box-shadow: 0 0 0 1px var(--cyan-accent) !important;
+        }}
+        html body div[data-baseweb="select"] span,
+        html body div[data-baseweb="select"] div,
+        html body div[data-baseweb="select"] input {{
+            color: var(--on-surface) !important;
+            -webkit-text-fill-color: var(--on-surface) !important;
+        }}
+        html body div[data-baseweb="select"] input {{
+            background-color: transparent !important;
+        }}
+        html body [data-testid="stTextInputRootElement"] input::placeholder,
+        html body [data-testid="stTextAreaRootElement"] textarea::placeholder {{
+            color: var(--on-surface-variant) !important;
+            -webkit-text-fill-color: var(--on-surface-variant) !important;
+            opacity: 1 !important;
+        }}
+        html body div[data-testid="stSelectbox"] div:has(> input) {{
+            background-color: var(--card-bg) !important;
+            color: var(--on-surface) !important;
+            border: 1px solid var(--outline-variant) !important;
+            border-radius: var(--radius-default) !important;
+        }}
+        html body div[data-testid="stSelectbox"] div:has(> input):focus-within {{
+            border-color: var(--cyan-accent) !important;
+            box-shadow: 0 0 0 1px var(--cyan-accent) !important;
+        }}
+        html body div[data-testid="stSelectbox"] input {{
+            background-color: transparent !important;
+            color: var(--on-surface) !important;
+            -webkit-text-fill-color: var(--on-surface) !important;
+            caret-color: var(--on-surface) !important;
+        }}
+        html body div[data-testid="stSelectbox"] button,
+        html body div[data-testid="stSelectbox"] button svg {{
+            background-color: transparent !important;
+            border: none !important;
+            color: var(--on-surface-variant) !important;
+        }}
+        html body [data-testid="stSelectboxVirtualDropdown"],
+        html body [data-testid="stSelectboxVirtualDropdown"] ul,
+        html body [data-testid="stSelectboxVirtualDropdown"] [role="option"] {{
+            background-color: var(--card-bg) !important;
+            color: var(--on-surface) !important;
+            border-color: var(--outline-variant) !important;
+        }}
+        html body [data-testid="stSelectboxVirtualDropdown"] [data-item-hl] {{
+            color: var(--on-surface) !important;
+        }}
+        html body [data-testid="stSelectboxVirtualDropdown"] [data-hovered] [data-item-hl],
+        html body [data-testid="stSelectboxVirtualDropdown"] [data-focused] [data-item-hl],
+        html body [data-testid="stSelectboxVirtualDropdown"] [aria-selected="true"] [data-item-hl] {{
+            background-color: var(--surface-container) !important;
+            color: var(--on-surface) !important;
+        }}
+        html body [data-baseweb="select"] svg {{
+            fill: var(--on-surface-variant) !important;
+            color: var(--on-surface-variant) !important;
+        }}
+        html body [data-baseweb="popover"],
+        html body [data-baseweb="popover"] > div,
+        html body [data-baseweb="menu"],
+        html body ul[role="listbox"],
+        html body [data-testid="stSelectboxVirtualDropdown"] {{
+            background-color: var(--card-bg) !important;
+            color: var(--on-surface) !important;
+            border-color: var(--outline-variant) !important;
+        }}
+        html body [data-baseweb="menu"] li,
+        html body [role="option"],
+        html body [role="option"] * {{
+            background-color: transparent !important;
+            color: var(--on-surface) !important;
+        }}
+        html body [role="option"]:hover,
+        html body [aria-selected="true"][role="option"] {{
+            background-color: var(--surface-container) !important;
+        }}
         [data-testid="stExpander"] {{
             background-color: var(--surface-low) !important;
             border: 1px solid var(--outline-variant) !important;
             border-radius: var(--radius-md) !important;
+            color: var(--on-surface) !important;
+        }}
+        [data-testid="stExpander"] summary,
+        [data-testid="stExpander"] summary *,
+        [data-testid="stExpanderDetails"],
+        [data-testid="stExpanderDetails"] * {{
+            color: var(--on-surface) !important;
+        }}
+        [data-testid="stAlert"] {{
+            background-color: var(--surface-low) !important;
+            border-color: var(--outline-variant) !important;
+            color: var(--on-surface) !important;
+        }}
+        [data-testid="stAlert"] * {{
+            color: var(--on-surface) !important;
+        }}
+        [data-testid="stCaptionContainer"],
+        [data-testid="stCaptionContainer"] * {{
+            color: var(--on-surface-variant) !important;
+        }}
+        [data-baseweb="tab-list"] button,
+        [data-baseweb="tab-list"] button * {{
+            color: var(--on-surface-variant) !important;
+        }}
+        [data-baseweb="tab-list"] button[aria-selected="true"],
+        [data-baseweb="tab-list"] button[aria-selected="true"] * {{
+            color: var(--primary) !important;
         }}
         [data-testid="stSidebar"] {{
             background-color: var(--surface-low) !important;
             border-right: 1px solid var(--outline-variant) !important;
+        }}
+        [data-testid="stSidebar"] * {{
+            color: var(--on-surface);
+        }}
+        div.stButton > button:disabled,
+        div.stDownloadButton > button:disabled {{
+            opacity: 0.55 !important;
+            cursor: not-allowed !important;
         }}
         </style>
         """,
@@ -3316,6 +3489,246 @@ def page_trust_fairness() -> None:
         )
 
 
+FEEDBACK_RECIPIENT = "rajanm8851@gmail.com"
+FEEDBACK_LOG_PATH = PROJECT_ROOT / "reports" / "feedback_submissions.jsonl"
+
+
+def _get_smtp_config() -> dict | None:
+    """Read optional SMTP credentials from st.secrets or environment variables."""
+    keys = ["SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASSWORD"]
+    cfg = {}
+    for k in keys:
+        val = os.environ.get(k)
+        if not val:
+            try:
+                val = st.secrets.get(k)
+            except Exception:
+                val = None
+        if val:
+            cfg[k] = str(val).strip()
+    if cfg.get("SMTP_HOST") and cfg.get("SMTP_USER") and cfg.get("SMTP_PASSWORD"):
+        cfg.setdefault("SMTP_PORT", "587")
+        return cfg
+    return None
+
+
+def _format_feedback_body(entry: dict) -> str:
+    """Build a clean plain-text email body from a feedback form entry."""
+    return (
+        f"Role: {entry['role']}\n"
+        f"Type: {entry['feedback_type']}\n"
+        f"Page / Area: {entry['page_area']}\n"
+        f"Contact Email: {entry['sender_email'] or 'Not provided'}\n"
+        f"Submitted At: {entry['submitted_at']}\n\n"
+        f"Subject: {entry['subject']}\n\n"
+        f"Details:\n{entry['details']}\n"
+    )
+
+
+def _build_feedback_gmail_url(entry: dict) -> str:
+    """Build a direct Gmail web-compose URL addressed to rajanm8851@gmail.com."""
+    subj = f"[Student Support Radar - {entry['feedback_type']}] {entry['subject']}"
+    body = _format_feedback_body(entry)
+    return (
+        f"https://mail.google.com/mail/?view=cm&fs=1"
+        f"&to={quote(FEEDBACK_RECIPIENT)}&su={quote(subj)}&body={quote(body)}"
+    )
+
+
+def _build_feedback_mailto(entry: dict) -> str:
+    """Build a pre-filled mailto: URL addressed to rajanm8851@gmail.com."""
+    subj = f"[Student Support Radar - {entry['feedback_type']}] {entry['subject']}"
+    body = _format_feedback_body(entry)
+    return f"mailto:{FEEDBACK_RECIPIENT}?subject={quote(subj)}&body={quote(body)}"
+
+
+def _send_feedback_email(entry: dict) -> tuple[bool, str]:
+    """Send feedback to rajanm8851@gmail.com via SMTP if configured."""
+    cfg = _get_smtp_config()
+    if cfg is None:
+        return False, "SMTP not configured"
+
+    msg = EmailMessage()
+    msg["From"] = cfg["SMTP_USER"]
+    msg["To"] = FEEDBACK_RECIPIENT
+    msg["Subject"] = f"[Student Support Radar - {entry['feedback_type']}] {entry['subject']}"
+    if entry.get("sender_email") and "@" in entry["sender_email"]:
+        msg["Reply-To"] = entry["sender_email"]
+    msg.set_content(_format_feedback_body(entry))
+
+    try:
+        port = int(cfg.get("SMTP_PORT", "587"))
+        with smtplib.SMTP(cfg["SMTP_HOST"], port, timeout=10) as server:
+            server.starttls()
+            server.login(cfg["SMTP_USER"], cfg["SMTP_PASSWORD"])
+            server.send_message(msg)
+        return True, "sent"
+    except Exception as exc:
+        return False, str(exc)
+
+
+def page_feedback() -> None:
+    """Feedback & Bug Report page for mentors and advisors beside Trust & Fairness."""
+    st.markdown('<div class="ssr-page-title">Share feedback or report a bug</div>', unsafe_allow_html=True)
+    st.markdown(
+        '<div class="ssr-page-sub">Mentors and advisors can report bugs, suggest improvements, or share notes directly with the team.</div>',
+        unsafe_allow_html=True,
+    )
+    st.markdown(
+        '<div class="ssr-proxy-note">Risk is based on exam scores, an early warning sign of dropout.</div>',
+        unsafe_allow_html=True,
+    )
+
+    if "feedback_submissions" not in st.session_state:
+        st.session_state["feedback_submissions"] = []
+
+    smtp_ready = _get_smtp_config() is not None
+    col_form, col_info = st.columns([1.45, 1.0], gap="large")
+
+    with col_form:
+        with st.form("advisor_feedback_form", clear_on_submit=False):
+            r_col1, r_col2 = st.columns(2, gap="small")
+            with r_col1:
+                role = st.selectbox(
+                    "Your role",
+                    options=["Mentor", "Advisor", "Faculty / Coordinator", "Other"],
+                    index=0,
+                    key="fb_role",
+                )
+            with r_col2:
+                feedback_type = st.selectbox(
+                    "Feedback type",
+                    options=["Bug Report", "Site / UI Feedback", "Feature Suggestion", "Intervention / Model Question"],
+                    index=0,
+                    key="fb_type",
+                )
+
+            page_area = st.selectbox(
+                "Page or area",
+                options=["Overall Site", "Overview", "Students", "Student Detail", "Action Queue", "Ask Assistant", "Trust & Fairness"],
+                index=0,
+                key="fb_area",
+            )
+            subject = st.text_input(
+                "Short summary",
+                placeholder="e.g., Button contrast issue on Students page",
+                key="fb_subject",
+            )
+            sender_email = st.text_input(
+                "Your email (optional, if you would like a reply)",
+                placeholder="mentor@school.edu",
+                key="fb_email",
+            )
+            details = st.text_area(
+                "Details or steps to reproduce",
+                placeholder="Share what happened, what you expected, or suggestions to help mentors/advisors. Please avoid entering student names or private details.",
+                height=155,
+                key="fb_details",
+            )
+            submitted = st.form_submit_button("Submit feedback", type="primary", use_container_width=True)
+
+        if submitted:
+            if not subject.strip() or not details.strip():
+                st.warning("Please enter both a short summary and details before submitting.")
+            else:
+                entry = {
+                    "role": role,
+                    "feedback_type": feedback_type,
+                    "page_area": page_area,
+                    "subject": subject.strip(),
+                    "sender_email": sender_email.strip(),
+                    "details": details.strip(),
+                    "submitted_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                    "recipient": FEEDBACK_RECIPIENT,
+                }
+                FEEDBACK_LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
+                with open(FEEDBACK_LOG_PATH, "a", encoding="utf-8") as f:
+                    f.write(json.dumps(entry) + "\n")
+
+                sent_ok, status_msg = _send_feedback_email(entry)
+                entry["delivery_status"] = "Sent by email" if sent_ok else "Ready in email app / saved locally"
+                st.session_state["feedback_submissions"].insert(0, entry)
+                st.session_state["fb_last_entry"] = entry
+                st.session_state["fb_last_sent"] = sent_ok
+                st.session_state["fb_last_status"] = status_msg
+
+                if sent_ok:
+                    st.success(f"Feedback sent to {FEEDBACK_RECIPIENT}.")
+                elif status_msg == "SMTP not configured":
+                    st.info(
+                        f"Feedback saved locally. Click **Open Gmail Compose** on the right to send directly to **{FEEDBACK_RECIPIENT}**."
+                    )
+                else:
+                    st.warning(
+                        f"Automatic email delivery failed ({status_msg}). Your note was saved locally—use **Open Gmail Compose** on the right to send to **{FEEDBACK_RECIPIENT}**."
+                    )
+
+    with col_info:
+        st.markdown(
+            f"""
+            <div class="ui-card">
+                <div style="font-family:var(--font-display); font-size:1.05rem; font-weight:700; color:var(--on-surface); margin-bottom:0.35rem;">
+                    Where feedback goes
+                </div>
+                <div style="font-size:0.88rem; color:var(--on-surface-variant); line-height:1.45;">
+                    All bug reports and mentor/advisor feedback are directed to
+                    <span class="ssr-mono" style="color:var(--on-surface); font-weight:600;">{FEEDBACK_RECIPIENT}</span>.
+                </div>
+                <div style="font-size:0.8rem; color:var(--on-surface-variant); margin-top:0.45rem;">
+                    Delivery mode: <b>{"Automatic SMTP enabled" if smtp_ready else "Email app link + local log"}</b>
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+        last_entry = st.session_state.get("fb_last_entry")
+        if last_entry is not None:
+            gmail_url = _build_feedback_gmail_url(last_entry)
+            mailto_url = _build_feedback_mailto(last_entry)
+            st.link_button(
+                f"Open Gmail Compose (Send to {FEEDBACK_RECIPIENT})",
+                gmail_url,
+                type="primary" if not st.session_state.get("fb_last_sent") else "secondary",
+                use_container_width=True,
+            )
+            st.link_button(
+                "Open Default Mail App (mailto)",
+                mailto_url,
+                type="secondary",
+                use_container_width=True,
+            )
+            with st.expander("Copy formatted message", expanded=False):
+                st.code(_format_feedback_body(last_entry), language="text")
+
+        if st.session_state["feedback_submissions"]:
+            st.markdown(
+                '<div style="font-size:0.9rem; font-weight:600; color:var(--on-surface); margin:0.6rem 0 0.35rem 0;">Submitted in this session</div>',
+                unsafe_allow_html=True,
+            )
+            for item in st.session_state["feedback_submissions"][:5]:
+                safe_subj = str(item["subject"]).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+                st.markdown(
+                    f"""
+                    <div class="ui-card" style="padding:0.75rem 0.9rem; margin-bottom:0.45rem;">
+                        <div style="display:flex; justify-content:space-between; font-size:0.78rem; color:var(--on-surface-variant);">
+                            <span>{item['feedback_type']} · {item['page_area']}</span>
+                            <span>{item['submitted_at']}</span>
+                        </div>
+                        <div style="font-size:0.9rem; font-weight:600; color:var(--on-surface); margin-top:0.15rem;">{safe_subj}</div>
+                        <div style="font-size:0.78rem; color:var(--on-surface-variant); margin-top:0.15rem;">{item['delivery_status']}</div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+
+        with st.expander("Optional: enable direct background email (SMTP)", expanded=False):
+            st.caption(
+                "Add `SMTP_HOST`, `SMTP_PORT` (`587`), `SMTP_USER`, and `SMTP_PASSWORD` "
+                "(e.g. Gmail App Password) to `.streamlit/secrets.toml` or environment variables."
+            )
+
+
 # Top-level navigation pages (Student Detail is hidden and opened via "View" in Students)
 PAGE_OVERVIEW = st.Page(page_overview, title="Overview", url_path="overview", default=True)
 PAGE_STUDENTS = st.Page(page_students, title="Students", url_path="students")
@@ -3323,6 +3736,7 @@ PAGE_DETAIL = st.Page(page_student_detail, title="Student Detail", url_path="stu
 PAGE_QUEUE = st.Page(page_action_queue, title="Action Queue", url_path="action-queue")
 PAGE_ASSISTANT = st.Page(page_ask_assistant, title="Ask Assistant", url_path="ask-assistant")
 PAGE_TRUST = st.Page(page_trust_fairness, title="Trust & Fairness", url_path="trust-fairness")
+PAGE_FEEDBACK = st.Page(page_feedback, title="Feedback", url_path="feedback")
 
 
 def main() -> None:
@@ -3335,7 +3749,7 @@ def main() -> None:
     render_stitch_header()
 
     pg = st.navigation(
-        [PAGE_OVERVIEW, PAGE_STUDENTS, PAGE_DETAIL, PAGE_QUEUE, PAGE_ASSISTANT, PAGE_TRUST],
+        [PAGE_OVERVIEW, PAGE_STUDENTS, PAGE_DETAIL, PAGE_QUEUE, PAGE_ASSISTANT, PAGE_TRUST, PAGE_FEEDBACK],
         position="top",
     )
     pg.run()
